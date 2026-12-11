@@ -61,6 +61,7 @@ export global RustTV {
     in-out property <bool> top-bar-focused: false;
     in-out property <int> top-bar-index: 0;
     in-out property <int> top-bar-count: 0;
+    in-out property <int> view-mode: 0;
     in-out property <bool> menu-open: false;
     in-out property <string> menu-title: "";
     in-out property <[string]> menu-items;
@@ -543,6 +544,21 @@ impl CodeTheme {
         );
     }
 
+    pub(crate) fn view_mode(&self) -> i32 {
+        match self.instance.get_global_property("RustTV", "view-mode") {
+            Ok(InterpValue::Number(n)) => n as i32,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn set_view_mode(&self, mode: i32) {
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "view-mode",
+            InterpValue::Number(f64::from(mode)),
+        );
+    }
+
     pub(crate) fn sync_menu_items(&self, items: &[SharedString]) {
         let vals: Vec<InterpValue> = items
             .iter()
@@ -649,8 +665,9 @@ impl CodeTheme {
     }
 }
 
-/// Extracts a crisp warm-white monochrome glyph with a soft frosted backing
-/// silhouette from an app icon/banner (exact `skinning-engine` algorithm).
+/// Extracts a crisp warm-white monochrome glyph from an app icon/banner.
+/// Samples up to 4 perimeter color clusters so both solid and gradient banner
+/// backgrounds are stripped cleanly while preserving the inner foreground glyph.
 fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) -> Image {
     use slint::{Rgba8Pixel, SharedPixelBuffer};
     use std::collections::HashMap;
@@ -685,6 +702,7 @@ fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) 
     let ring_y = (bh / 8).max(2);
     type ColorBucket = (u64, u64, u64, u64);
     let mut buckets: HashMap<(u8, u8, u8), ColorBucket> = HashMap::new();
+    let mut ring_opaque = 0usize;
     for y in min_y..=max_y {
         for x in min_x..=max_x {
             let on_ring = x < min_x + ring_x
@@ -698,6 +716,7 @@ fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) 
             if p.a < 180 {
                 continue;
             }
+            ring_opaque += 1;
             let key = (p.r >> 4, p.g >> 4, p.b >> 4);
             let entry = buckets.entry(key).or_insert((0, 0, 0, 0));
             entry.0 += 1;
@@ -706,55 +725,52 @@ fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) 
             entry.3 += u64::from(p.b);
         }
     }
-    let bg = buckets
-        .into_values()
-        .max_by_key(|v| v.0)
-        .filter(|v| v.0 > 0)
-        .map(|(n, r, g, b)| ((r / n) as i32, (g / n) as i32, (b / n) as i32));
+    let mut sorted: Vec<ColorBucket> = buckets.into_values().filter(|v| v.0 > 0).collect();
+    sorted.sort_by_key(|b| std::cmp::Reverse(b.0));
+    // Keep up to 4 perimeter clusters that each represent >= 6% of the perimeter ring.
+    let min_cluster = (ring_opaque as u64 / 16).max(4);
+    let bg_palette: Vec<(i32, i32, i32)> = sorted
+        .into_iter()
+        .take(4)
+        .filter(|(n, _, _, _)| *n >= min_cluster)
+        .map(|(n, r, g, b)| ((r / n) as i32, (g / n) as i32, (b / n) as i32))
+        .collect();
+
+    let min_bg_dist = |p: Rgba8Pixel| -> f32 {
+        bg_palette
+            .iter()
+            .map(|&(br, bg_g, bb)| {
+                let dr = i32::from(p.r) - br;
+                let dg = i32::from(p.g) - bg_g;
+                let db = i32::from(p.b) - bb;
+                ((dr * dr + dg * dg + db * db) as f32).sqrt()
+            })
+            .fold(f32::MAX, f32::min)
+    };
 
     let mut is_badge = false;
-    let mut bg_is_light_card = false;
-    if let Some((br, bg_g, bb)) = bg {
+    if !bg_palette.is_empty() {
         let mut near_bg = 0usize;
         let mut far_fg = 0usize;
-        for p in pixels {
+        for &p in pixels {
             if p.a < 128 {
                 continue;
             }
-            let dr = i32::from(p.r) - br;
-            let dg = i32::from(p.g) - bg_g;
-            let db = i32::from(p.b) - bb;
-            let dist = ((dr * dr + dg * dg + db * db) as f32).sqrt();
-            if dist < 48.0 {
+            let dist = min_bg_dist(p);
+            if dist < 52.0 {
                 near_bg += 1;
             } else if dist > 72.0 {
                 far_fg += 1;
             }
         }
-        is_badge = near_bg * 4 >= visible_count && far_fg * 25 >= visible_count;
-        let bg_luma = (br * 77 + bg_g * 150 + bb * 29) >> 8;
-        let corners_opaque = [
-            pixels[min_y * w + min_x].a,
-            pixels[min_y * w + max_x].a,
-            pixels[max_y * w + min_x].a,
-            pixels[max_y * w + max_x].a,
-        ]
-        .iter()
-        .filter(|&&a| a >= 200)
-        .count()
-            >= 3;
-        bg_is_light_card = bg_luma > 210 && corners_opaque;
+        is_badge = near_bg * 4 >= visible_count && far_fg * 30 >= visible_count;
     }
 
     let mut out = SharedPixelBuffer::<Rgba8Pixel>::new(w as u32, h as u32);
     let dst = out.make_mut_slice();
-    if let (true, Some((br, bg_g, bb))) = (is_badge, bg) {
-        let backing_alpha = if bg_is_light_card {
-            0.0_f32
-        } else {
-            badge_backing_alpha.clamp(0.0, 1.0)
-        };
-        for (s, d) in pixels.iter().zip(dst.iter_mut()) {
+    if is_badge {
+        let backing_alpha = badge_backing_alpha.clamp(0.0, 1.0);
+        for (&s, d) in pixels.iter().zip(dst.iter_mut()) {
             if s.a == 0 {
                 *d = Rgba8Pixel {
                     r: fg.0,
@@ -764,11 +780,8 @@ fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) 
                 };
                 continue;
             }
-            let dr = i32::from(s.r) - br;
-            let dg = i32::from(s.g) - bg_g;
-            let db = i32::from(s.b) - bb;
-            let dist = ((dr * dr + dg * dg + db * db) as f32).sqrt();
-            let fg_t = ((dist - 34.0) / 58.0).clamp(0.0, 1.0);
+            let dist = min_bg_dist(s);
+            let fg_t = ((dist - 38.0) / 52.0).clamp(0.0, 1.0);
             let weight = backing_alpha + (1.0 - backing_alpha) * fg_t;
             let a = (f32::from(s.a) * weight).round().clamp(0.0, 255.0) as u8;
             *d = Rgba8Pixel {
@@ -779,7 +792,7 @@ fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) 
             };
         }
     } else {
-        for (s, d) in pixels.iter().zip(dst.iter_mut()) {
+        for (&s, d) in pixels.iter().zip(dst.iter_mut()) {
             *d = Rgba8Pixel {
                 r: fg.0,
                 g: fg.1,

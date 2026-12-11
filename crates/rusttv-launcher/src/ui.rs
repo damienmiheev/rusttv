@@ -1481,17 +1481,23 @@ impl Controller {
                         return true;
                     }
                     Input::OkPressed => {
-                        if !repeat && idx == count - 1 {
+                        if !repeat {
                             theme.set_top_bar_focused(false);
-                            let prev = self.home.focused().cloned();
-                            if self.home.focus_on(&TileId::Settings) {
-                                self.input(Input::OkPressed);
-                                self.input(Input::OkReleased);
-                            } else {
-                                self.open_settings();
-                                self.render();
+                            if idx == count - 1 {
+                                if self.home.focus_on(&TileId::Settings) {
+                                    self.input(Input::OkPressed);
+                                    self.input(Input::OkReleased);
+                                } else {
+                                    self.open_settings();
+                                    self.render();
+                                }
+                            } else if idx == 0 {
+                                let next = if theme.view_mode() == 1 { 0 } else { 1 };
+                                theme.set_view_mode(next);
+                            } else if idx == 1 {
+                                let next = if theme.view_mode() == 2 { 0 } else { 2 };
+                                theme.set_view_mode(next);
                             }
-                            let _ = prev;
                         }
                         return true;
                     }
@@ -1500,35 +1506,92 @@ impl Controller {
                 }
             }
             if theme.is_single_row() {
+                let vmode = theme.view_mode();
                 match self.home.state() {
-                    State::Browse => match input {
-                        Input::Left => {
-                            let cur = self.home.focus();
-                            if cur > 0
-                                && let Some(id) = self.home.tiles().get(cur - 1).cloned()
-                            {
-                                self.home.focus_on(&id);
-                                self.render();
-                            }
+                    State::Browse => {
+                        if input == Input::Back && vmode != 0 {
+                            theme.set_view_mode(0);
                             return true;
                         }
-                        Input::Right => {
-                            let cur = self.home.focus();
-                            if let Some(id) = self.home.tiles().get(cur + 1).cloned() {
-                                self.home.focus_on(&id);
-                                self.render();
+                        let cur = self.home.focus();
+                        let len = self.home.tiles().len();
+                        let move_to = |this: &mut Self, next: usize| {
+                            if let Some(id) = this.home.tiles().get(next).cloned() {
+                                this.home.focus_on(&id);
+                                this.render();
                             }
-                            return true;
-                        }
-                        Input::Up => {
-                            if theme.top_bar_count() > 0 {
-                                theme.set_top_bar_focused(true);
+                        };
+                        match (vmode, input) {
+                            // Mode 0: Glass Dock (horizontal single row)
+                            (0, Input::Left) => {
+                                if cur > 0 {
+                                    move_to(self, cur - 1);
+                                }
+                                return true;
                             }
-                            return true;
+                            (0, Input::Right) => {
+                                if cur + 1 < len {
+                                    move_to(self, cur + 1);
+                                }
+                                return true;
+                            }
+                            (0, Input::Up) => {
+                                if theme.top_bar_count() > 0 {
+                                    theme.set_top_bar_focused(true);
+                                }
+                                return true;
+                            }
+                            (0, Input::Down) => return true,
+                            // Mode 1: Editorial Vertical Photo List
+                            (1, Input::Up) => {
+                                if cur > 0 {
+                                    move_to(self, cur - 1);
+                                }
+                                return true;
+                            }
+                            (1, Input::Down) => {
+                                if cur + 1 < len {
+                                    move_to(self, cur + 1);
+                                }
+                                return true;
+                            }
+                            (1, Input::Right) => {
+                                if theme.top_bar_count() > 0 {
+                                    theme.set_top_bar_focused(true);
+                                }
+                                return true;
+                            }
+                            (1, Input::Left) => return true,
+                            // Mode 2: 5-column All Apps Sheet
+                            (2, Input::Left) => {
+                                if cur > 0 {
+                                    move_to(self, cur - 1);
+                                }
+                                return true;
+                            }
+                            (2, Input::Right) => {
+                                if cur + 1 < len {
+                                    move_to(self, cur + 1);
+                                }
+                                return true;
+                            }
+                            (2, Input::Up) => {
+                                if cur >= 5 {
+                                    move_to(self, cur - 5);
+                                } else if theme.top_bar_count() > 0 {
+                                    theme.set_top_bar_focused(true);
+                                }
+                                return true;
+                            }
+                            (2, Input::Down) => {
+                                if len > 0 {
+                                    move_to(self, (cur + 5).min(len - 1));
+                                }
+                                return true;
+                            }
+                            _ => {}
                         }
-                        Input::Down => return true,
-                        _ => {}
-                    },
+                    }
                     State::Moving => match input {
                         Input::Up | Input::Down => return true,
                         _ => {}
