@@ -714,3 +714,24 @@ msgstr "Version : {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (nom non vérifié)"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "Default"
+msgstr "Par défaut"
+
+msgid "No theme packages installed yet."
+msgstr "Aucun pack de thème installé pour le moment."
+
+msgid "{} · contains code"
+msgstr "{} · contient du code"
+
+msgid "Theme: {}"
+msgstr "Thème : {}"
+
+msgid "Allow packages with code"
+msgstr "Autoriser les packs avec du code"
+
+msgid "Allow packages with code: {}"
+msgstr "Autoriser les packs avec du code : {}"

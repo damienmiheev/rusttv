@@ -730,3 +730,24 @@ msgstr "الإصدار: {} ← {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (الاسم غير موثّق)"
+
+msgid "Theme"
+msgstr "السمة"
+
+msgid "Default"
+msgstr "الافتراضي"
+
+msgid "No theme packages installed yet."
+msgstr "لم يتم تثبيت أي حزم سمات بعد."
+
+msgid "{} · contains code"
+msgstr "{} · يحتوي على كود"
+
+msgid "Theme: {}"
+msgstr "السمة: {}"
+
+msgid "Allow packages with code"
+msgstr "السماح بالحزم التي تحتوي على كود"
+
+msgid "Allow packages with code: {}"
+msgstr "السماح بالحزم التي تحتوي على كود: {}"

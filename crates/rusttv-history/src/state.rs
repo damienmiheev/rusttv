@@ -17,10 +17,12 @@ use crate::HistoryError;
 /// turned off, PANELS.md § 9 Q6), 9 `safe_look` (the emergency Home in
 /// place of the person's Home, PANEL_STUDIO.md § 10.4), 10 `[themes]`
 /// (theme packages installed on the TV, SECURITY.md "Packages: staging
-/// and install"). A snapshot is written in the oldest
-/// format that holds it (no folders, no phones, full effects, only Android
-/// names: format 1), so older readers keep reading it until it needs more.
-pub const STATE_FORMAT: u32 = 10;
+/// and install"), 11 `active_theme` (the installed theme package chosen in
+/// Settings → Theme; omitted when the default look is active). A snapshot is
+/// written in the oldest format that holds it (no folders, no phones, full
+/// effects, only Android names: format 1), so older readers keep reading it
+/// until it needs more.
+pub const STATE_FORMAT: u32 = 12;
 
 /// The longest folder name, in characters (the launcher's limit).
 const FOLDER_NAME_MAX: usize = 40;
@@ -98,6 +100,14 @@ pub struct Launcher {
     /// on; PANEL_STUDIO.md § 10.4).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub safe_look: bool,
+    /// The installed theme package chosen on the TV, by package id (format 11;
+    /// omitted when the default look is active).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_theme: Option<String>,
+    /// Whether `runtime: code` theme packages are allowed (format 12; off by
+    /// default, PANEL_STUDIO.md § 5.9).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_code_themes: bool,
 }
 
 impl Launcher {
@@ -123,6 +133,8 @@ impl Default for Launcher {
             reduced_effects: false,
             ambient_off: false,
             safe_look: false,
+            active_theme: None,
+            allow_code_themes: false,
         }
     }
 }
@@ -249,7 +261,11 @@ impl State {
             .hidden
             .iter()
             .chain(launcher.folders.values().flat_map(|folder| &folder.apps));
-        if !self.themes.is_empty() {
+        if launcher.allow_code_themes {
+            12
+        } else if launcher.active_theme.is_some() {
+            11
+        } else if !self.themes.is_empty() {
             10
         } else if launcher.safe_look {
             9
@@ -326,6 +342,13 @@ impl State {
                     "the name of phone {id} is not valid"
                 )));
             }
+        }
+        if let Some(theme_id) = &self.launcher.active_theme
+            && rusttv_panels::PackageId::parse(theme_id).is_err()
+        {
+            return Err(HistoryError::invalid(format!(
+                "{theme_id:?} is not a valid active theme id"
+            )));
         }
         if self.themes.len() > crate::packages::MAX_PACKAGES {
             return Err(HistoryError::invalid("too many themes".to_owned()));
@@ -552,8 +575,8 @@ mod tests {
     #[test]
     fn a_newer_format_says_so() {
         assert!(matches!(
-            State::parse("format = 11\nsomething_new = true\n"),
-            Err(HistoryError::FormatNewer(11))
+            State::parse("format = 13\nsomething_new = true\n"),
+            Err(HistoryError::FormatNewer(13))
         ));
     }
 
@@ -869,5 +892,23 @@ mod tests {
         for bad in ["", ".5", "100", "1.", "1.2345", "-1", "1e3", " 1"] {
             assert!(!is_setting_value(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn active_theme_needs_format_eleven() {
+        let mut s = State::new();
+        s.launcher.active_theme = Some("user.coastal".into());
+        let text = s.to_toml().unwrap();
+        assert!(text.contains("format = 11"), "{text}");
+        assert!(text.contains("active_theme = \"user.coastal\""), "{text}");
+        let parsed = State::parse(&text).unwrap();
+        assert_eq!(
+            parsed.launcher.active_theme.as_deref(),
+            Some("user.coastal")
+        );
+
+        let mut bad = State::new();
+        bad.launcher.active_theme = Some("not a package id".into());
+        assert!(bad.validate().is_err());
     }
 }

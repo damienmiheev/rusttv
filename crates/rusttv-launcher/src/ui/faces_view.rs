@@ -150,7 +150,11 @@ impl Controller {
             crate::i18n::uses_24_hours(self.options.language.as_deref().unwrap_or_default())
         });
         if let Some(window) = self.window.upgrade() {
-            window.set_clock_text(clock_text(local, twenty_four).into());
+            let clock = clock_text(local, twenty_four);
+            if let Some(theme) = &self.code_theme {
+                theme.sync_clock(&clock);
+            }
+            window.set_clock_text(clock.into());
             if self.faces.ambient {
                 self.faces.drift = (self.faces.drift + 1) % 25;
                 window.set_ambient_drift(self.faces.drift);

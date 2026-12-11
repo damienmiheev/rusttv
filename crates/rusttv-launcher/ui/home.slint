@@ -165,6 +165,7 @@ export global Strings {
         if section == 5 { return @tr("About"); }
         if section == 6 { return @tr("Idle screen"); }
         if section == 7 { return @tr("Waiting to install"); }
+        if section == 8 { return @tr("Theme"); }
         return @tr("Animations");
     }
     // Settings' About tab (ui/settings_view.rs `AboutRow`): the Source row's
@@ -214,6 +215,19 @@ export global Strings {
     public pure function safe-look-toast(on: bool) -> string {
         if on { return @tr("Safe look is on"); }
         return @tr("Your Home is back");
+    }
+    // Settings' Theme section (settings.rs `Section::Theme`).
+    public pure function theme-default() -> string {
+        return @tr("Default");
+    }
+    public pure function theme-empty-note() -> string {
+        return @tr("No theme packages installed yet.");
+    }
+    public pure function theme-code-detail(version: string) -> string {
+        return @tr("{} · contains code", version);
+    }
+    public pure function theme-allow-code() -> string {
+        return @tr("Allow packages with code");
     }
     public pure function on-off(on: bool) -> string {
         return on ? @tr("On") : @tr("Off");
@@ -292,6 +306,8 @@ export global Strings {
         if kind == 18 { return @tr("Effects: {}", new); }
         if kind == 19 { return @tr("Idle screen: {}", new); }
         if kind == 20 { return @tr("Safe look: {}", new); }
+        if kind == 24 { return @tr("Theme: {}", new); }
+        if kind == 25 { return @tr("Allow packages with code: {}", new); }
         if kind == 21 { return @tr("Installed the theme {} {}", name, new); }
         if kind == 22 { return @tr("Updated the theme {} to {}", name, new); }
         if kind == 23 { return @tr("Removed the theme {}", name); }

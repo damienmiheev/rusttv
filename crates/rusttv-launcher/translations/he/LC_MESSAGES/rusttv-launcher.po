@@ -714,3 +714,24 @@ msgstr "גרסה: {} ← {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (שם לא מאומת)"
+
+msgid "Theme"
+msgstr "ערכת נושא"
+
+msgid "Default"
+msgstr "ברירת מחדל"
+
+msgid "No theme packages installed yet."
+msgstr "עדיין לא הותקנו חבילות ערכות נושא."
+
+msgid "{} · contains code"
+msgstr "{} · מכיל קוד"
+
+msgid "Theme: {}"
+msgstr "ערכת נושא: {}"
+
+msgid "Allow packages with code"
+msgstr "אפשר חבילות עם קוד"
+
+msgid "Allow packages with code: {}"
+msgstr "אפשר חבילות עם קוד: {}"

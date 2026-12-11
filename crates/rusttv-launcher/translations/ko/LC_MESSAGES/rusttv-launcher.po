@@ -710,3 +710,24 @@ msgstr "버전: {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (이름 미확인)"
+
+msgid "Theme"
+msgstr "테마"
+
+msgid "Default"
+msgstr "기본값"
+
+msgid "No theme packages installed yet."
+msgstr "아직 설치된 테마 패키지가 없습니다."
+
+msgid "{} · contains code"
+msgstr "{} · 코드 포함"
+
+msgid "Theme: {}"
+msgstr "테마: {}"
+
+msgid "Allow packages with code"
+msgstr "코드가 포함된 패키지 허용"
+
+msgid "Allow packages with code: {}"
+msgstr "코드가 포함된 패키지 허용: {}"

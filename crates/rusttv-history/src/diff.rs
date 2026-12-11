@@ -106,6 +106,16 @@ pub enum Change {
         /// Its new value: the emergency Home shows in place of Home.
         on: bool,
     },
+    /// The chosen theme changed (`None` = default look).
+    ActiveTheme {
+        /// The newly chosen theme's package id, or `None` for the default.
+        id: Option<String>,
+    },
+    /// Whether `runtime: code` theme packages are allowed (PANEL_STUDIO.md § 5.9).
+    AllowCodeThemes {
+        /// Its new value.
+        on: bool,
+    },
     /// A global setting changed; `None` = unset.
     Setting {
         /// The key.
@@ -297,6 +307,16 @@ pub fn diff(old: &State, new: &State) -> Vec<Change> {
             on: new.launcher.safe_look,
         });
     }
+    if old.launcher.active_theme != new.launcher.active_theme {
+        changes.push(Change::ActiveTheme {
+            id: new.launcher.active_theme.clone(),
+        });
+    }
+    if old.launcher.allow_code_themes != new.launcher.allow_code_themes {
+        changes.push(Change::AllowCodeThemes {
+            on: new.launcher.allow_code_themes,
+        });
+    }
 
     for key in SETTING_KEYS {
         if old.setting(key) != new.setting(key) {
@@ -398,6 +418,13 @@ pub(crate) fn summary(changes: &[Change]) -> String {
         }
         Change::SafeLook { on } => {
             format!("Safe look {}", if *on { "on" } else { "off" })
+        }
+        Change::ActiveTheme { id } => match id {
+            Some(id) => format!("Theme {id}"),
+            None => "Theme default".to_owned(),
+        },
+        Change::AllowCodeThemes { on } => {
+            format!("Allow code themes {}", if *on { "on" } else { "off" })
         }
         Change::Setting { key, new, .. } => {
             format!("{key} = {}", new.as_deref().unwrap_or("unset"))
@@ -767,5 +794,21 @@ mod tests {
             .global
             .insert("window_animation_scale".into(), "1.0".into());
         assert!(diff(&old, &new).is_empty());
+    }
+
+    #[test]
+    fn active_theme_diff_and_summary() {
+        let base = State::new();
+        let mut themed = State::new();
+        themed.launcher.active_theme = Some("user.coastal".into());
+        assert_eq!(
+            diff(&base, &themed),
+            [Change::ActiveTheme {
+                id: Some("user.coastal".into())
+            }]
+        );
+        assert_eq!(summary(&diff(&base, &themed)), "Theme user.coastal");
+        assert_eq!(diff(&themed, &base), [Change::ActiveTheme { id: None }]);
+        assert_eq!(summary(&diff(&themed, &base)), "Theme default");
     }
 }

@@ -714,3 +714,24 @@ msgstr "Versie: {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (naam niet geverifieerd)"
+
+msgid "Theme"
+msgstr "Thema"
+
+msgid "Default"
+msgstr "Standaard"
+
+msgid "No theme packages installed yet."
+msgstr "Nog geen themapakketten geïnstalleerd."
+
+msgid "{} · contains code"
+msgstr "{} · bevat code"
+
+msgid "Theme: {}"
+msgstr "Thema: {}"
+
+msgid "Allow packages with code"
+msgstr "Pakketten met code toestaan"
+
+msgid "Allow packages with code: {}"
+msgstr "Pakketten met code toestaan: {}"
