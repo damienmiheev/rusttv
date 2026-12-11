@@ -889,6 +889,34 @@ impl Controller {
                             })
                             .collect()
                     }
+                    Section::Theme => {
+                        if overview.themes.is_empty() {
+                            note.push(strings.invoke_theme_empty_note().to_string());
+                        }
+                        let mut rows = vec![SettingsRow {
+                            title: strings.invoke_theme_default(),
+                            detail: "".into(),
+                            current: overview.launcher.active_theme.is_none(),
+                            dim: false,
+                            ..SettingsRow::default()
+                        }];
+                        for theme in &overview.themes {
+                            let detail = if theme.is_code {
+                                strings.invoke_theme_code_detail(theme.version.clone().into())
+                            } else {
+                                theme.version.clone().into()
+                            };
+                            rows.push(SettingsRow {
+                                title: theme.name.clone().into(),
+                                detail,
+                                current: overview.launcher.active_theme.as_deref()
+                                    == Some(theme.id.as_str()),
+                                dim: false,
+                                ..SettingsRow::default()
+                            });
+                        }
+                        rows
+                    }
                     Section::Effects => [false, true]
                         .into_iter()
                         .map(|reduced| SettingsRow {
@@ -1108,6 +1136,7 @@ fn section_value(section: Section) -> i32 {
         Section::Updates => 1,
         Section::History => 2,
         Section::Waiting => 3,
+        Section::Theme => 8,
         Section::Effects => 4,
         Section::Ambient => 6,
         Section::Staged => 7,
@@ -1256,6 +1285,13 @@ fn change_line(
         ),
         Change::Ambient { on } => (19, "".into(), "".into(), strings.invoke_on_off(*on)),
         Change::SafeLook { on } => (20, "".into(), "".into(), strings.invoke_on_off(*on)),
+        Change::ActiveTheme { id } => (
+            24,
+            "".into(),
+            "".into(),
+            id.as_deref()
+                .map_or_else(|| strings.invoke_theme_default(), Into::into),
+        ),
         Change::Setting { key, old, new } => {
             let index = SETTING_KEYS
                 .iter()

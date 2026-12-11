@@ -336,6 +336,7 @@ fn run(history: &mut TvHistory, job: Job, platform: &mut dyn HistoryPlatform, sh
             let slot = Slot::new(staging);
             overview.staged = slot.waiting(now);
             overview.quarantined = slot.quarantined();
+            overview.themes = installed_themes(&platform.root());
             if overview.error.is_none() {
                 shared.set_summary(Summary {
                     last_unix: overview.entries.first().map(|entry| entry.time_unix),
@@ -485,6 +486,7 @@ fn overview(
             error: None,
             staged: None,
             quarantined: false,
+            themes: Vec::new(),
         })
     };
     read().unwrap_or_else(|error| Overview {
@@ -926,4 +928,50 @@ mod containment {
         }
         assert!(offenders.is_empty(), "{offenders:?}");
     }
+}
+
+fn installed_themes(root: &Path) -> Vec<crate::settings::InstalledTheme> {
+    let store = rusttv_history::packages::Store::new(root);
+    let Ok(index) = store.index() else {
+        return Vec::new();
+    };
+    let pkg_dir = root.join("packages");
+    let mut themes: Vec<crate::settings::InstalledTheme> = index
+        .installed
+        .into_iter()
+        .map(|pkg| {
+            let zip_path = pkg_dir.join(format!("{}.zip", pkg.sha256));
+            let (name, is_code) =
+                read_theme_meta(&zip_path).unwrap_or_else(|| (pkg.id.clone(), false));
+            crate::settings::InstalledTheme {
+                id: pkg.id,
+                version: pkg.version,
+                name,
+                is_code,
+            }
+        })
+        .collect();
+    themes.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then(a.id.cmp(&b.id))
+    });
+    themes
+}
+
+fn read_theme_meta(zip_path: &Path) -> Option<(String, bool)> {
+    let bytes = std::fs::read(zip_path).ok()?;
+    let launcher = rusttv_panels::Version::parse(env!("CARGO_PKG_VERSION")).ok()?;
+    let caps = rusttv_panels::Capabilities::new(launcher, Vec::<String>::new());
+    let contents = rusttv_panels::read_package(&bytes, &caps).ok()?;
+    let meta = &contents.package.meta;
+    let is_code = meta.runtime == rusttv_panels::Runtime::Code;
+    let name = meta
+        .name
+        .get(&meta.default_language)
+        .map(|name| name.as_str().to_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| meta.id.as_str().to_owned());
+    Some((name, is_code))
 }

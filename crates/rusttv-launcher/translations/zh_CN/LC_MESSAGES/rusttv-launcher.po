@@ -710,3 +710,18 @@ msgstr "版本：{} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{}（名称未验证）"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "No theme packages installed yet."
+msgstr "尚未安装主题包。"
+
+msgid "{} · contains code"
+msgstr "{} · 包含代码"
+
+msgid "Theme: {}"
+msgstr "主题：{}"

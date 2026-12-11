@@ -5937,8 +5937,8 @@ mod tests {
         crate::history::History::get().unwrap().launcher_edited();
         click_settings(&screen.window);
         settle(&screen);
-        // Animations, Effects, Idle screen, Updates, History, then Waiting to install.
-        for _ in 0..5 {
+        // Animations, Effects, Idle screen, Updates, History, Theme, then Waiting to install.
+        for _ in 0..6 {
             screen.tap(DOWN);
         }
         screen.tap(RIGHT);
@@ -6019,7 +6019,7 @@ mod tests {
         let open_staged = || {
             click_settings(&screen.window);
             settle(&screen);
-            for _ in 0..5 {
+            for _ in 0..6 {
                 screen.tap(DOWN);
             }
             screen.tap(RIGHT);
@@ -6080,8 +6080,8 @@ mod tests {
         click_settings(&screen.window);
         assert_eq!(screen.window.get_mode(), mode_value(State::Settings));
         settle(&screen);
-        // Animations, Effects, Idle screen, Updates, History, About.
-        assert_eq!(screen.window.get_settings_sections().row_count(), 6);
+        // Animations, Effects, Idle screen, Updates, History, Theme, About.
+        assert_eq!(screen.window.get_settings_sections().row_count(), 7);
         assert_eq!(screen.window.get_settings_rows().row_count(), 7);
         screen.tap(RIGHT); // focus on Normal, the current choice
         assert_eq!(screen.window.get_settings_row(), 4);

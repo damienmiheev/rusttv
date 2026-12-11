@@ -714,3 +714,18 @@ msgstr "वर्शन: {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (नाम सत्यापित नहीं)"
+
+msgid "Theme"
+msgstr "थीम"
+
+msgid "Default"
+msgstr "डिफ़ॉल्ट"
+
+msgid "No theme packages installed yet."
+msgstr "अभी तक कोई थीम पैकेज इंस्टॉल नहीं है।"
+
+msgid "{} · contains code"
+msgstr "{} · इसमें कोड है"
+
+msgid "Theme: {}"
+msgstr "थीम: {}"

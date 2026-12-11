@@ -710,3 +710,18 @@ msgstr "Phiên bản: {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (chưa xác minh tên)"
+
+msgid "Theme"
+msgstr "Chủ đề"
+
+msgid "Default"
+msgstr "Mặc định"
+
+msgid "No theme packages installed yet."
+msgstr "Chưa có gói chủ đề nào được cài đặt."
+
+msgid "{} · contains code"
+msgstr "{} · có chứa mã"
+
+msgid "Theme: {}"
+msgstr "Chủ đề: {}"

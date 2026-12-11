@@ -714,3 +714,18 @@ msgstr "Sürüm: {} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{} (ad doğrulanmadı)"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Default"
+msgstr "Varsayılan"
+
+msgid "No theme packages installed yet."
+msgstr "Henüz yüklü tema paketi yok."
+
+msgid "{} · contains code"
+msgstr "{} · kod içeriyor"
+
+msgid "Theme: {}"
+msgstr "Tema: {}"
