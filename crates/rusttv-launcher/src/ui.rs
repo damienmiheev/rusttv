@@ -1483,8 +1483,15 @@ impl Controller {
                     Input::OkPressed => {
                         if !repeat && idx == count - 1 {
                             theme.set_top_bar_focused(false);
-                            self.open_settings();
-                            self.render();
+                            let prev = self.home.focused().cloned();
+                            if self.home.focus_on(&TileId::Settings) {
+                                self.input(Input::OkPressed);
+                                self.input(Input::OkReleased);
+                            } else {
+                                self.open_settings();
+                                self.render();
+                            }
+                            let _ = prev;
                         }
                         return true;
                     }
