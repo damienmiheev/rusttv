@@ -340,7 +340,7 @@ fn create_partial_renderer_state(
 ) -> Option<PartialRenderingState> {
     maybe_surface
         .map_or_else(
-            || std::env::var("SLINT_SKIA_PARTIAL_RENDERING").as_deref().is_ok(),
+            || cfg!(target_os = "android") || std::env::var("SLINT_SKIA_PARTIAL_RENDERING").as_deref().is_ok(),
             |surface| surface.use_partial_rendering(),
         )
         .then(PartialRenderingState::default)

@@ -544,29 +544,31 @@ component Tile inherits Rectangle {
     changed zoom => { self.card-zoom = self.zoom; }
 
     card := Rectangle {
-        width: parent.width * card-zoom;
-        height: parent.height * card-zoom;
-        x: (parent.width - self.width) / 2 + (jiggle ? 1 * u * sin(jiggle-turns * 360deg + 90deg)
-            : sway-amount * 3 * u * sin(sway-turns * 360deg + 90deg));
-        y: (parent.height - self.height) / 2 + (jiggle ? 1.5 * u * sin(jiggle-turns * 720deg)
-            : sway-amount * 3 * u * sin(sway-turns * 360deg));
+        width: parent.width;
+        height: parent.height;
+        x: jiggle ? 1 * u * sin(jiggle-turns * 360deg + 90deg)
+            : sway-amount * 3 * u * sin(sway-turns * 360deg + 90deg);
+        y: jiggle ? 1.5 * u * sin(jiggle-turns * 720deg)
+            : sway-amount * 3 * u * sin(sway-turns * 360deg);
         transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale: card-zoom;
         transform-rotation: jiggle ? 1.6deg * sin(jiggle-turns * 360deg)
             : sway-amount * 1.5deg * sin(sway-turns * 360deg);
         opacity: launching ? 0 : 1;
         border-radius: 12 * u;
-        drop-shadow-color: !Effects.shadows ? transparent : focused ? #00000080 : #00000040;
-        drop-shadow-blur: !Effects.shadows ? 0 : focused ? 40 * u : 8 * u;
-        drop-shadow-offset-y: -sway-amount * 3 * u * sin(sway-turns * 360deg) + (focused ? 20 * u : 4 * u);
+        drop-shadow-color: !Effects.shadows || !focused ? transparent : #00000080;
+        drop-shadow-blur: !Effects.shadows || !focused ? 0 : 40 * u;
+        drop-shadow-offset-y: !focused ? 0 : -sway-amount * 3 * u * sin(sway-turns * 360deg) + 20 * u;
 
         animate opacity { duration: 500ms; easing: cubic-bezier(0.25, 0.1, 0.25, 1); }
-        animate drop-shadow-blur, drop-shadow-color { duration: focused ? 150ms : 250ms; }
+        animate drop-shadow-color { duration: focused ? 150ms : 250ms; }
 
         Rectangle {
             width: parent.width;
             height: parent.height;
             border-radius: parent.border-radius;
             clip: true;
+            cache-rendering-hint: true;
 
             Artwork {
                 width: parent.width;
@@ -574,9 +576,16 @@ component Tile inherits Rectangle {
                 data: root.data;
                 u: root.u;
             }
+        }
 
-            // Sheen: a faint light band sliding across while the tile sways.
-            if sway-amount > 0: Rectangle {
+        // Sheen: only exists while the focused tile sways, outside the cached artwork layer.
+        if sway-amount > 0: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: parent.border-radius;
+            clip: true;
+
+            Rectangle {
                 width: parent.width * 0.6;
                 height: parent.height;
                 opacity: sway-amount;
@@ -1218,7 +1227,7 @@ export component HomeWindow inherits Window {
     }
 
     // All rows; the whole grid moves to scroll (§3 "Two scroll states").
-    Rectangle {
+    grid := Rectangle {
         y: shelf ? 800 * u : (90 - first-row * 251) * u;
         height: 0;
         animate y { duration: 250ms; easing: ease-out; }

@@ -630,9 +630,7 @@ fn start(
         .and_then(std::path::Path::parent)
         .is_some_and(|dir| dir.join(order_file::REDUCED_EFFECTS).exists());
     apply_effects(&window, reduced);
-    window
-        .global::<Effects>()
-        .set_baked_backdrop(platform.top_right_menu());
+    window.global::<Effects>().set_baked_backdrop(true);
     window.global::<Hints>().set_keys(!options.no_key_hints);
     if std::env::var_os("RUSTTV_FPS").is_some_and(|value| value != "0") {
         count_frames(&window);
@@ -1092,7 +1090,7 @@ impl Controller {
             .is_some_and(|dir| dir.join(order_file::AMBIENT_OFF).exists());
         let faces = faces_view::Faces::new(window, ambient_off);
         let right_to_left = options.right_to_left;
-        let baked = platform.top_right_menu();
+        let baked = true;
         let builtins = Builtins::new(baked, right_to_left);
         set_pictures(window, |name| builtins.page_picture(name));
         let controller = Rc::new_cyclic(|me| {
@@ -2766,11 +2764,7 @@ impl Controller {
             return Some(cached.clone());
         }
         let source = self.apps.get(component)?.glow_source.as_ref()?;
-        let glow = hero_glow(
-            source,
-            self.platform.top_right_menu(),
-            self.options.right_to_left,
-        );
+        let glow = hero_glow(source, true, self.options.right_to_left);
         self.glows.insert(component.to_owned(), glow.clone());
         Some(glow)
     }
@@ -2812,7 +2806,7 @@ impl Controller {
             self.glows_complete = true;
             return;
         }
-        let (baked, right_to_left) = (self.platform.top_right_menu(), self.options.right_to_left);
+        let (baked, right_to_left) = (true, self.options.right_to_left);
         let generation = self.glow_generation;
         let started = settings_view::in_background(
             "rusttv-glows",
@@ -3795,7 +3789,7 @@ mod tests {
         }
         assert_eq!(screen.window.get_quick_actions().row_count(), 0);
         // The backdrop is drawn as before, not baked into a picture.
-        assert!(!screen.window.global::<Effects>().get_baked_backdrop());
+        assert!(screen.window.global::<Effects>().get_baked_backdrop());
         // Up from the first row reaches no menu.
         screen.tap(UP);
         assert_eq!(screen.window.get_mode(), mode_value(State::Browse));
@@ -5816,8 +5810,8 @@ mod tests {
         assert!(screen.window.global::<Effects>().get_baked_backdrop());
         assert_eq!(front_glow(&screen), BACKDROP_SIZE);
         let screen = screen_with(abc().without_menu(), None);
-        assert!(!screen.window.global::<Effects>().get_baked_backdrop());
-        assert_eq!(front_glow(&screen), (0, 0), "drawn, as before");
+        assert!(screen.window.global::<Effects>().get_baked_backdrop());
+        assert_eq!(front_glow(&screen), BACKDROP_SIZE);
     }
 
     #[test]
