@@ -194,6 +194,9 @@ pub(crate) const AMBIENT_OFF: &str = "ambient-off";
 /// changes it.
 pub(crate) const SAFE_LOOK: &str = "safe-look";
 
+/// Active installed theme package id, when not using the default look.
+pub(crate) const ACTIVE_THEME: &str = "active-theme";
+
 /// The launcher's own state as history records it: tiles in order,
 /// folders, hidden tiles, the paired phones and the update switch. `dir` holds `order.toml` and
 /// the flag file.
@@ -230,6 +233,7 @@ pub(crate) fn launcher_state(dir: &Path) -> rusttv_history::Launcher {
         reduced_effects: dir.join(REDUCED_EFFECTS).exists(),
         ambient_off: dir.join(AMBIENT_OFF).exists(),
         safe_look: dir.join(SAFE_LOOK).exists(),
+        active_theme: read_active_theme(dir),
     }
 }
 
@@ -260,7 +264,25 @@ pub(crate) fn write_launcher_state(dir: &Path, state: &rusttv_history::Launcher)
     set_flag(&dir.join(UPDATE_CHECK_OFF), !state.update_check)?;
     set_flag(&dir.join(REDUCED_EFFECTS), state.reduced_effects)?;
     set_flag(&dir.join(AMBIENT_OFF), state.ambient_off)?;
-    set_flag(&dir.join(SAFE_LOOK), state.safe_look)
+    set_flag(&dir.join(SAFE_LOOK), state.safe_look)?;
+    write_active_theme(&dir.join(ACTIVE_THEME), state.active_theme.as_deref())
+}
+
+fn read_active_theme(dir: &Path) -> Option<String> {
+    let raw = fs::read_to_string(dir.join(ACTIVE_THEME)).ok()?;
+    let id = raw.trim();
+    rusttv_panels::PackageId::parse(id).ok()?;
+    Some(id.to_owned())
+}
+
+fn write_active_theme(path: &Path, theme: Option<&str>) -> io::Result<()> {
+    match theme {
+        Some(id) => fs::write(path, format!("{id}\n")),
+        None => match fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        },
+    }
 }
 
 /// Creates or removes an empty flag file.

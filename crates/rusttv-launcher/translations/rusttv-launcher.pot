@@ -900,3 +900,18 @@ msgstr ""
 #: templates/remote_row.json templates/remote_tile.json
 msgid "Phones: {}"
 msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "No theme packages installed yet."
+msgstr ""
+
+msgid "{} · contains code"
+msgstr ""
+
+msgid "Theme: {}"
+msgstr ""

@@ -38,6 +38,21 @@ pub(crate) struct Overview {
     pub staged: Option<rusttv_history::stage::Waiting>,
     /// A package was deleted because checking it stopped the launcher.
     pub quarantined: bool,
+    /// Installed theme packages from the package store, sorted by name.
+    pub themes: Vec<InstalledTheme>,
+}
+
+/// One installed theme package, ready for Settings → Theme.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InstalledTheme {
+    /// Package id (`user.<name>`).
+    pub id: String,
+    /// Package version (`<major>.<minor>.<patch>`).
+    pub version: String,
+    /// Display name (falls back to `id` if reading metadata fails).
+    pub name: String,
+    /// Whether this theme uses `runtime: code` (`slint-interpreter`).
+    pub is_code: bool,
 }
 
 /// One history entry, ready to show.
@@ -61,6 +76,8 @@ pub(crate) struct EntryView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
     Animations,
+    /// Installed theme packages (Default plus packages from the store).
+    Theme,
     /// Full or reduced effects (shadows, backdrop) for a weak GPU.
     Effects,
     /// The idle screen on or off (PANELS.md § 9 Q6): after a while on
@@ -309,6 +326,7 @@ impl SettingsPage {
             Section::Ambient,
             Section::Updates,
             Section::History,
+            Section::Theme,
         ];
         if !self.overview.pending.is_empty() {
             sections.push(Section::Waiting);
@@ -400,6 +418,13 @@ impl SettingsPage {
     fn entry_row(&self) -> usize {
         match self.section() {
             Section::Animations => self.animation_choice().unwrap_or(NORMAL_ANIMATIONS),
+            Section::Theme => self
+                .overview
+                .launcher
+                .active_theme
+                .as_deref()
+                .and_then(|active| self.overview.themes.iter().position(|t| t.id == active))
+                .map_or(0, |index| index + 1),
             Section::Effects => usize::from(self.overview.launcher.reduced_effects),
             Section::Ambient => usize::from(self.overview.launcher.ambient_off),
             Section::Updates => usize::from(!self.overview.launcher.update_check),
@@ -414,6 +439,7 @@ impl SettingsPage {
     fn rows(&self) -> usize {
         match self.section() {
             Section::Animations => ANIMATION_CHOICES.len(),
+            Section::Theme => 1 + self.overview.themes.len(),
             Section::Effects | Section::Ambient | Section::Updates => 2,
             Section::History => self.overview.entries.len(),
             Section::Waiting => self.overview.pending.len(),
@@ -515,6 +541,23 @@ impl SettingsPage {
                 Some(Action::Review(Draft {
                     changes,
                     launcher: None,
+                    theme: None,
+                }))
+            }
+            Section::Theme => {
+                let active = if row == 0 {
+                    None
+                } else {
+                    Some(self.overview.themes.get(row - 1)?.id.clone())
+                };
+                if self.overview.launcher.active_theme == active {
+                    return None;
+                }
+                let mut launcher = self.overview.launcher.clone();
+                launcher.active_theme = active;
+                Some(Action::Apply(Draft {
+                    changes: Vec::new(),
+                    launcher: Some(launcher),
                     theme: None,
                 }))
             }
@@ -703,7 +746,7 @@ mod tests {
     #[test]
     fn waiting_shows_only_with_pending_approvals() {
         let mut page = page();
-        assert_eq!(page.sections().len(), 6);
+        assert_eq!(page.sections().len(), 7);
         let mut overview = page.overview().clone();
         overview.pending.push(PendingApproval {
             hash: "a".repeat(64),
@@ -711,7 +754,7 @@ mod tests {
             change: Vec::new(),
         });
         page.refresh(overview);
-        assert_eq!(page.sections()[5], Section::Waiting);
+        assert_eq!(page.sections()[6], Section::Waiting);
         assert_eq!(page.sections().last(), Some(&Section::About));
     }
 
@@ -727,9 +770,9 @@ mod tests {
         });
         page.refresh(overview);
         let sections = page.sections();
-        assert_eq!(sections[5], Section::Staged);
+        assert_eq!(sections[6], Section::Staged);
         assert_eq!(sections.last(), Some(&Section::About));
-        for _ in 0..5 {
+        for _ in 0..6 {
             page.handle(Input::Down);
         }
         assert_eq!(page.section(), Section::Staged);
@@ -739,7 +782,7 @@ mod tests {
         overview.staged = None;
         overview.quarantined = true;
         page.refresh(overview);
-        assert_eq!(page.sections()[5], Section::Staged);
+        assert_eq!(page.sections()[6], Section::Staged);
         assert_eq!(page.handle(Input::OkReleased), None);
     }
 
@@ -756,7 +799,7 @@ mod tests {
         assert_eq!(page.section(), Section::About);
         page.set_device(device.tabs(), device.about());
         assert_eq!(
-            page.sections()[5..],
+            page.sections()[6..],
             [Section::Tab(0), Section::About],
             "the tabs sit before About"
         );
@@ -789,7 +832,7 @@ mod tests {
     fn about_rows_check_for_updates_and_open_the_notices() {
         let mut page = page();
         page.set_device(Vec::new(), vec![("Kernel".into(), "6.18".into())]);
-        for _ in 0..5 {
+        for _ in 0..6 {
             page.handle(Input::Down);
         }
         assert_eq!(page.section(), Section::About);
@@ -857,5 +900,50 @@ mod tests {
         // OK then enters its entries.
         page.handle(Input::OkReleased);
         assert_eq!(page.panel_row(), Some(0));
+    }
+
+    #[test]
+    fn picking_a_theme_applies_the_launcher_state_on_one_click() {
+        let mut page = page();
+        let mut overview = page.overview().clone();
+        overview.themes = vec![
+            InstalledTheme {
+                id: "user.coastal".into(),
+                version: "1.0.0".into(),
+                name: "Coastal".into(),
+                is_code: true,
+            },
+            InstalledTheme {
+                id: "user.midnight".into(),
+                version: "0.2.0".into(),
+                name: "Midnight".into(),
+                is_code: false,
+            },
+        ];
+        page.refresh(overview);
+        for _ in 0..5 {
+            page.handle(Input::Down);
+        }
+        assert_eq!(page.section(), Section::Theme);
+        assert_eq!(page.rows(), 3);
+        page.handle(Input::Right);
+        // Re-selecting Default when already on Default is a no-op.
+        assert_eq!(page.handle(Input::OkReleased), None);
+        // Move to Coastal (row 1) and apply.
+        page.handle(Input::Down);
+        let Some(Action::Apply(draft)) = page.handle(Input::OkReleased) else {
+            panic!("expected one-click Apply for theme selection");
+        };
+        let launcher = draft.launcher.expect("launcher state");
+        assert_eq!(launcher.active_theme.as_deref(), Some("user.coastal"));
+        // After refresh, row 1 is current; moving up to Default clears active_theme.
+        let mut overview = page.overview().clone();
+        overview.launcher = launcher;
+        page.refresh(overview);
+        page.handle(Input::Up);
+        let Some(Action::Apply(draft)) = page.handle(Input::OkReleased) else {
+            panic!("expected one-click Apply for returning to Default");
+        };
+        assert_eq!(draft.launcher.expect("launcher").active_theme, None);
     }
 }

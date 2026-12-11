@@ -710,3 +710,18 @@ msgstr "バージョン：{} → {}"
 #: ui/home.slint
 msgid "{} (name unverified)"
 msgstr "{}（名前未確認）"
+
+msgid "Theme"
+msgstr "テーマ"
+
+msgid "Default"
+msgstr "デフォルト"
+
+msgid "No theme packages installed yet."
+msgstr "テーマパッケージはまだインストールされていません。"
+
+msgid "{} · contains code"
+msgstr "{} · コードを含む"
+
+msgid "Theme: {}"
+msgstr "テーマ: {}"
