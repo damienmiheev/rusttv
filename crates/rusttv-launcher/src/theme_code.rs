@@ -341,7 +341,9 @@ pub(crate) struct ThemeState<'a> {
 pub(crate) struct CodeTheme {
     pub id: String,
     instance: ComponentInstance,
+    tiles_model: Rc<VecModel<InterpValue>>,
     trees: Trees,
+    _asset_dir: Option<PathBuf>,
 }
 
 impl CodeTheme {
@@ -350,6 +352,7 @@ impl CodeTheme {
     pub(crate) fn load_from_zip(
         id: String,
         zip_bytes: &[u8],
+        cache_root: &std::path::Path,
         window: &HomeWindow,
         home_tree: slint::private_unstable_api::re_exports::ItemTreeRc,
         callbacks: ThemeCallbacks,
@@ -368,6 +371,11 @@ impl CodeTheme {
         }
         validate_package(&contents).map_err(|code| format!("validation failed: {code}"))?;
 
+        let asset_dir = extract_assets(cache_root, &id, &contents);
+        let shell_path = asset_dir
+            .as_ref()
+            .map(|d| d.join("__rusttv_shell.slint"))
+            .unwrap_or_else(|| PathBuf::from("__rusttv_shell.slint"));
         let code_files = Rc::new(code_map_from_contents(&contents));
         let mut compiler = Compiler::default();
         let mut libs = std::collections::HashMap::new();
@@ -390,10 +398,8 @@ impl CodeTheme {
             Box::pin(async move { found.map(Ok) })
         });
 
-        let result = block_on_ready(compiler.build_from_source(
-            HOST_SHELL_SLINT.to_owned(),
-            PathBuf::from("__rusttv_shell.slint"),
-        ));
+        let result =
+            block_on_ready(compiler.build_from_source(HOST_SHELL_SLINT.to_owned(), shell_path));
         let errors: Vec<String> = result
             .diagnostics()
             .filter(|d| d.level() == DiagnosticLevel::Error)
@@ -445,10 +451,19 @@ impl CodeTheme {
             InterpValue::Void
         });
 
+        let tiles_model = Rc::new(VecModel::<InterpValue>::default());
+        let _ = instance.set_global_property(
+            "RustTV",
+            "tiles",
+            InterpValue::Model(ModelRc::from(tiles_model.clone())),
+        );
+
         Ok(Self {
             id,
             instance,
+            tiles_model,
             trees: Trees::new(home_tree, theme_tree),
+            _asset_dir: asset_dir,
         })
     }
 
@@ -460,23 +475,34 @@ impl CodeTheme {
         self.trees.show_home(window);
     }
 
+    fn tile_value(t: &CodeTile) -> InterpValue {
+        let mut st = InterpStruct::default();
+        st.set_field("id".into(), InterpValue::String(t.id.as_str().into()));
+        st.set_field("label".into(), InterpValue::String(t.label.as_str().into()));
+        st.set_field("image".into(), InterpValue::Image(t.image.clone()));
+        st.set_field("kind".into(), InterpValue::Number(f64::from(t.kind)));
+        st.set_field("running".into(), InterpValue::Bool(t.running));
+        InterpValue::Struct(st)
+    }
+
     pub(crate) fn sync_tiles(&self, tiles: &[CodeTile]) {
-        let items: Vec<InterpValue> = tiles
-            .iter()
-            .map(|t| {
-                let mut st = InterpStruct::default();
-                st.set_field("id".into(), InterpValue::String(t.id.as_str().into()));
-                st.set_field("label".into(), InterpValue::String(t.label.as_str().into()));
-                st.set_field("image".into(), InterpValue::Image(t.image.clone()));
-                st.set_field("kind".into(), InterpValue::Number(f64::from(t.kind)));
-                st.set_field("running".into(), InterpValue::Bool(t.running));
-                InterpValue::Struct(st)
-            })
-            .collect();
-        let model = ModelRc::new(VecModel::from(items));
-        let _ = self
-            .instance
-            .set_global_property("RustTV", "tiles", InterpValue::Model(model));
+        let items: Vec<InterpValue> = tiles.iter().map(Self::tile_value).collect();
+        self.tiles_model.set_vec(items);
+    }
+
+    pub(crate) fn update_tile(&self, index: usize, tile: &CodeTile) {
+        use slint::Model;
+        if index < self.tiles_model.row_count() {
+            self.tiles_model.set_row_data(index, Self::tile_value(tile));
+        }
+    }
+
+    pub(crate) fn sync_clock(&self, clock: &str) {
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "clock-text",
+            InterpValue::String(clock.into()),
+        );
     }
 
     pub(crate) fn sync_state(&self, state: ThemeState<'_>) {
@@ -523,6 +549,33 @@ impl CodeTheme {
             InterpValue::Bool(reduced_effects),
         );
     }
+}
+
+fn extract_assets(cache_root: &std::path::Path, id: &str, contents: &Contents) -> Option<PathBuf> {
+    if contents.assets.is_empty() {
+        return None;
+    }
+    let safe_id: String = id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let dir = cache_root.join(safe_id);
+    let assets_dir = dir.join("code").join("assets");
+    std::fs::create_dir_all(&assets_dir).ok()?;
+    for asset in &contents.assets {
+        let rusttv_panels::AssetVariant::Base = asset.variant else {
+            continue;
+        };
+        let out_path = assets_dir.join(format!("{}.png", asset.name.as_str()));
+        let _ = std::fs::write(&out_path, &asset.png);
+    }
+    Some(dir)
 }
 
 fn block_on_ready<F: std::future::Future>(fut: F) -> F::Output {

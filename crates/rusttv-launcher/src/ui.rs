@@ -954,6 +954,7 @@ struct Controller {
     pairing: Option<remote_view::Pairing>,
     home_tree: slint::private_unstable_api::re_exports::ItemTreeRc,
     code_theme: Option<crate::theme_code::CodeTheme>,
+    code_tiles_dirty: bool,
     /// Runs while pairing is open (the listener's secret is valid, at most
     /// [`rusttv_remote::PAIRING_TIME`]): the RustTV Remote tile says
     /// "Pairing".
@@ -1173,6 +1174,7 @@ impl Controller {
                 pairing: None,
                 home_tree: one_window::Trees::current(window),
                 code_theme: None,
+                code_tiles_dirty: true,
                 pairing_timer: Timer::default(),
                 away: false,
                 resized: None,
@@ -1357,6 +1359,9 @@ impl Controller {
             let tile = TileId::App(id);
             if let Some(index) = self.shown.iter().position(|shown| *shown == tile) {
                 self.tiles.set_row_data(index, self.tile_data(&tile));
+                if let Some(theme) = &self.code_theme {
+                    theme.update_tile(index, &self.code_tile_for(&tile));
+                }
             }
             if let Some(index) = self.hidden_shown.iter().position(|shown| *shown == tile) {
                 self.hidden_tiles.set_row_data(index, self.tile_data(&tile));
@@ -1377,6 +1382,9 @@ impl Controller {
                 && let Some(index) = self.shown.iter().position(|shown| *shown == folder)
             {
                 self.tiles.set_row_data(index, self.tile_data(&folder));
+                if let Some(theme) = &self.code_theme {
+                    theme.update_tile(index, &self.code_tile_for(&folder));
+                }
             }
             if self.hero.as_ref() == Some(&tile) {
                 // Redraw the hero with the picture (it fades in like a tile).
@@ -2284,9 +2292,11 @@ impl Controller {
         let me_click = self.me.clone();
         let me_hover = self.me.clone();
         let me_scroll = self.me.clone();
+        let cache_root = dir.join("theme-cache");
         match crate::theme_code::CodeTheme::load_from_zip(
             theme_id.clone(),
             &bytes,
+            &cache_root,
             &window,
             self.home_tree.clone(),
             crate::theme_code::ThemeCallbacks {
@@ -2316,6 +2326,7 @@ impl Controller {
             Ok(theme) => {
                 log::info!("loaded runtime: code theme {theme_id}");
                 self.code_theme = Some(theme);
+                self.code_tiles_dirty = true;
             }
             Err(error) => {
                 log::warn!("runtime: code theme {theme_id} failed to load: {error}");
@@ -2323,42 +2334,51 @@ impl Controller {
         }
     }
 
-    fn render_code_theme(&self, window: &HomeWindow) {
-        let Some(theme) = &self.code_theme else {
-            return;
+    fn code_tile_for(&self, id: &TileId) -> crate::theme_code::CodeTile {
+        let data = self.tile_data(id);
+        let id_str = match id {
+            TileId::App(c) => c.clone(),
+            TileId::Folder(f) => format!("folder:{f}"),
+            TileId::About => "about".to_owned(),
+            TileId::Hidden => "hidden".to_owned(),
+            TileId::Settings => "settings".to_owned(),
+            TileId::Remote => "remote".to_owned(),
+            TileId::Panel(panel) => format!("panel:{panel:?}"),
         };
+        crate::theme_code::CodeTile {
+            id: id_str,
+            label: data.label.to_string(),
+            image: data.image,
+            kind: data.kind,
+            running: false,
+        }
+    }
+
+    fn render_code_theme(&mut self, window: &HomeWindow) {
+        if self.code_theme.is_none() {
+            return;
+        }
         let on_home = self.review.is_none()
             && self.pairing.is_none()
             && !self.home.safe_look()
             && matches!(self.home.state(), State::Browse | State::Moving);
         if !on_home {
-            theme.show_home(window);
+            if let Some(theme) = &self.code_theme {
+                theme.show_home(window);
+            }
             return;
         }
-        let tiles: Vec<crate::theme_code::CodeTile> = self
-            .shown
-            .iter()
-            .map(|id| {
-                let data = self.tile_data(id);
-                let id_str = match id {
-                    TileId::App(c) => c.clone(),
-                    TileId::Folder(f) => format!("folder:{f}"),
-                    TileId::About => "about".to_owned(),
-                    TileId::Hidden => "hidden".to_owned(),
-                    TileId::Settings => "settings".to_owned(),
-                    TileId::Remote => "remote".to_owned(),
-                    TileId::Panel(panel) => format!("panel:{panel:?}"),
-                };
-                crate::theme_code::CodeTile {
-                    id: id_str,
-                    label: data.label.to_string(),
-                    image: data.image,
-                    kind: data.kind,
-                    running: false,
-                }
-            })
-            .collect();
-        theme.sync_tiles(&tiles);
+        if self.code_tiles_dirty {
+            let tiles: Vec<crate::theme_code::CodeTile> =
+                self.shown.iter().map(|id| self.code_tile_for(id)).collect();
+            if let Some(theme) = &self.code_theme {
+                theme.sync_tiles(&tiles);
+            }
+            self.code_tiles_dirty = false;
+        }
+        let Some(theme) = &self.code_theme else {
+            return;
+        };
         let focused = window.get_focused_index();
         let hero_data = self
             .home
@@ -2384,6 +2404,7 @@ impl Controller {
         };
         if self.home.tiles() != self.shown {
             self.shown = self.home.tiles().to_vec();
+            self.code_tiles_dirty = true;
             self.glows_complete = false;
             let rows: Vec<TileData> = self.shown.iter().map(|id| self.tile_data(id)).collect();
             self.tiles.set_vec(rows);
