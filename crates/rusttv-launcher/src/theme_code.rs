@@ -57,11 +57,20 @@ export global RustTV {
     in-out property <bool> reduced-effects: false;
     in-out property <string> toast: "";
     in-out property <bool> single-row: false;
+    in-out property <bool> moving: false;
+    in-out property <bool> top-bar-focused: false;
+    in-out property <int> top-bar-index: 0;
+    in-out property <int> top-bar-count: 0;
+    in-out property <bool> menu-open: false;
+    in-out property <string> menu-title: "";
+    in-out property <[string]> menu-items;
+    in-out property <int> menu-selected: 0;
 
     callback key(string, bool, bool) -> bool;
     callback tile-clicked(int, bool);
     callback tile-hovered(int);
     callback scrolled(length);
+    callback menu-clicked(int);
 }
 "#;
 
@@ -335,6 +344,10 @@ pub(crate) struct ThemeState<'a> {
     pub hero_title: &'a str,
     pub hero_image: Image,
     pub mode: i32,
+    pub moving: bool,
+    pub menu_open: bool,
+    pub menu_title: &'a str,
+    pub menu_selected: i32,
     pub rtl: bool,
     pub reduced_effects: bool,
 }
@@ -344,6 +357,7 @@ pub(crate) struct CodeTheme {
     pub id: String,
     instance: ComponentInstance,
     tiles_model: Rc<VecModel<InterpValue>>,
+    menu_model: Rc<VecModel<InterpValue>>,
     trees: Trees,
     _asset_dir: Option<PathBuf>,
 }
@@ -459,11 +473,18 @@ impl CodeTheme {
             "tiles",
             InterpValue::Model(ModelRc::from(tiles_model.clone())),
         );
+        let menu_model = Rc::new(VecModel::<InterpValue>::default());
+        let _ = instance.set_global_property(
+            "RustTV",
+            "menu-items",
+            InterpValue::Model(ModelRc::from(menu_model.clone())),
+        );
 
         Ok(Self {
             id,
             instance,
             tiles_model,
+            menu_model,
             trees: Trees::new(home_tree, theme_tree),
             _asset_dir: asset_dir,
         })
@@ -482,6 +503,52 @@ impl CodeTheme {
             self.instance.get_global_property("RustTV", "single-row"),
             Ok(InterpValue::Bool(true))
         )
+    }
+
+    pub(crate) fn top_bar_count(&self) -> i32 {
+        match self.instance.get_global_property("RustTV", "top-bar-count") {
+            Ok(InterpValue::Number(n)) => n as i32,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn top_bar_focused(&self) -> bool {
+        matches!(
+            self.instance
+                .get_global_property("RustTV", "top-bar-focused"),
+            Ok(InterpValue::Bool(true))
+        )
+    }
+
+    pub(crate) fn set_top_bar_focused(&self, focused: bool) {
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "top-bar-focused",
+            InterpValue::Bool(focused),
+        );
+    }
+
+    pub(crate) fn top_bar_index(&self) -> i32 {
+        match self.instance.get_global_property("RustTV", "top-bar-index") {
+            Ok(InterpValue::Number(n)) => n as i32,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn set_top_bar_index(&self, idx: i32) {
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "top-bar-index",
+            InterpValue::Number(f64::from(idx)),
+        );
+    }
+
+    pub(crate) fn sync_menu_items(&self, items: &[SharedString]) {
+        let vals: Vec<InterpValue> = items
+            .iter()
+            .map(|s| InterpValue::String(s.clone()))
+            .collect();
+        self.menu_model.set_vec(vals);
     }
 
     fn tile_value(t: &CodeTile) -> InterpValue {
@@ -523,9 +590,29 @@ impl CodeTheme {
             hero_title,
             hero_image,
             mode,
+            moving,
+            menu_open,
+            menu_title,
+            menu_selected,
             rtl,
             reduced_effects,
         } = state;
+        let _ = self
+            .instance
+            .set_global_property("RustTV", "moving", InterpValue::Bool(moving));
+        let _ =
+            self.instance
+                .set_global_property("RustTV", "menu-open", InterpValue::Bool(menu_open));
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "menu-title",
+            InterpValue::String(menu_title.into()),
+        );
+        let _ = self.instance.set_global_property(
+            "RustTV",
+            "menu-selected",
+            InterpValue::Number(f64::from(menu_selected)),
+        );
         let _ = self.instance.set_global_property(
             "RustTV",
             "focused-index",

@@ -1462,33 +1462,72 @@ impl Controller {
         if self.review.is_none()
             && self.pairing.is_none()
             && !self.home.safe_look()
-            && matches!(self.home.state(), State::Browse)
-            && self
-                .code_theme
-                .as_ref()
-                .is_some_and(crate::theme_code::CodeTheme::is_single_row)
+            && let Some(theme) = &self.code_theme
         {
-            match input {
-                Input::Left => {
-                    let cur = self.home.focus();
-                    if cur > 0
-                        && let Some(id) = self.home.tiles().get(cur - 1).cloned()
-                    {
-                        self.home.focus_on(&id);
-                        self.render();
+            if matches!(self.home.state(), State::Browse) && theme.top_bar_focused() {
+                let count = theme.top_bar_count().max(1);
+                let idx = theme.top_bar_index();
+                match input {
+                    Input::Left => {
+                        theme.set_top_bar_index((idx - 1 + count) % count);
+                        return true;
                     }
-                    return true;
-                }
-                Input::Right => {
-                    let cur = self.home.focus();
-                    if let Some(id) = self.home.tiles().get(cur + 1).cloned() {
-                        self.home.focus_on(&id);
-                        self.render();
+                    Input::Right => {
+                        theme.set_top_bar_index((idx + 1) % count);
+                        return true;
                     }
-                    return true;
+                    Input::Down | Input::Back => {
+                        theme.set_top_bar_focused(false);
+                        return true;
+                    }
+                    Input::OkPressed => {
+                        if !repeat && idx == count - 1 {
+                            theme.set_top_bar_focused(false);
+                            self.open_settings();
+                            self.render();
+                        }
+                        return true;
+                    }
+                    Input::Up | Input::OkReleased => return true,
+                    _ => return true,
                 }
-                Input::Up | Input::Down => return true,
-                _ => {}
+            }
+            if theme.is_single_row() {
+                match self.home.state() {
+                    State::Browse => match input {
+                        Input::Left => {
+                            let cur = self.home.focus();
+                            if cur > 0
+                                && let Some(id) = self.home.tiles().get(cur - 1).cloned()
+                            {
+                                self.home.focus_on(&id);
+                                self.render();
+                            }
+                            return true;
+                        }
+                        Input::Right => {
+                            let cur = self.home.focus();
+                            if let Some(id) = self.home.tiles().get(cur + 1).cloned() {
+                                self.home.focus_on(&id);
+                                self.render();
+                            }
+                            return true;
+                        }
+                        Input::Up => {
+                            if theme.top_bar_count() > 0 {
+                                theme.set_top_bar_focused(true);
+                            }
+                            return true;
+                        }
+                        Input::Down => return true,
+                        _ => {}
+                    },
+                    State::Moving => match input {
+                        Input::Up | Input::Down => return true,
+                        _ => {}
+                    },
+                    _ => {}
+                }
             }
         }
         if !(repeat && input == Input::OkPressed) {
@@ -2393,7 +2432,10 @@ impl Controller {
         let on_home = self.review.is_none()
             && self.pairing.is_none()
             && !self.home.safe_look()
-            && matches!(self.home.state(), State::Browse | State::Moving);
+            && matches!(
+                self.home.state(),
+                State::Browse | State::Moving | State::Menu | State::Launching
+            );
         if !on_home {
             if let Some(theme) = &self.code_theme {
                 theme.show_home(window);
@@ -2417,12 +2459,21 @@ impl Controller {
             .focused()
             .map(|id| self.tile_data(id))
             .unwrap_or_default();
+        let menu_open = matches!(self.home.state(), State::Menu);
+        if menu_open {
+            let items: Vec<SharedString> = self.menu_items.iter().collect();
+            theme.sync_menu_items(&items);
+        }
         theme.sync_state(crate::theme_code::ThemeState {
             focused_index: focused,
             clock: window.get_clock_text().as_str(),
             hero_title: hero_data.label.as_str(),
             hero_image: hero_data.image,
             mode: mode_value(self.home.state()),
+            moving: matches!(self.home.state(), State::Moving),
+            menu_open,
+            menu_title: hero_data.label.as_str(),
+            menu_selected: window.get_menu_selected(),
             rtl: self.options.right_to_left,
             reduced_effects: !window.global::<Effects>().get_shadows(),
         });
