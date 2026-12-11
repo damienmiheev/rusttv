@@ -937,7 +937,7 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         &mut self,
         opacity_item: Pin<&Opacity>,
         item_rc: &ItemRc,
-        _size: LogicalSize,
+        size: LogicalSize,
     ) -> RenderingResult {
         let opacity = opacity_item.opacity();
         // RustTV: an element faded out completely draws nothing. Without this
@@ -952,7 +952,21 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         }
         let opacity = if alpha >= 255. { 1.0 } else { opacity };
         if Opacity::need_layer(item_rc, opacity) {
-            self.canvas.save_layer_alpha(None, alpha as u32);
+            // RustTV: pass a tight layer bound (with shadow margin) instead of None,
+            // which otherwise allocates a full-screen 1920x1080 FBO on PowerVR/Mali.
+            let bounds = if size.width > 0.0 && size.height > 0.0 {
+                let sf = self.scale_factor.get();
+                let pad = 64.0 * sf;
+                Some(skia_safe::Rect::from_xywh(
+                    -pad,
+                    -pad,
+                    size.width * sf + 2.0 * pad,
+                    size.height * sf + 2.0 * pad,
+                ))
+            } else {
+                None
+            };
+            self.canvas.save_layer_alpha(bounds, alpha as u32);
             self.state_stack.push(self.current_state);
             self.current_state.alpha = 1.0;
 
