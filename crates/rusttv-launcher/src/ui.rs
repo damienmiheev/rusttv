@@ -48,11 +48,13 @@ mod generated {
 use generated::{
     AboutAmbient, AboutBanner, AboutCorner, AboutListRow, AboutPanel, AmbientLine, Badges, Dir,
     Effects, Hints, HistoryAmbient, HistoryBanner, HistoryCorner, HistoryListRow, HistoryPanel,
-    HomeWindow, Pictures, Pointer, RemoteAmbient, RemoteBanner, RemoteCorner, RemoteListRow,
-    RemotePanel, ReviewLine, SettingsRow, Strings, TileData,
+    Pictures, Pointer, RemoteAmbient, RemoteBanner, RemoteCorner, RemoteListRow, RemotePanel,
+    ReviewLine, SettingsRow, Strings, TileData,
 };
 
 mod device_view;
+pub(crate) mod one_window;
+pub(crate) use generated::HomeWindow;
 mod faces_view;
 mod remote_view;
 mod settings_view;
@@ -950,6 +952,8 @@ struct Controller {
     remote_rows: Rc<VecModel<SettingsRow>>,
     /// The pairing screen, over the RustTV Remote page.
     pairing: Option<remote_view::Pairing>,
+    home_tree: slint::private_unstable_api::re_exports::ItemTreeRc,
+    code_theme: Option<crate::theme_code::CodeTheme>,
     /// Runs while pairing is open (the listener's secret is valid, at most
     /// [`rusttv_remote::PAIRING_TIME`]): the RustTV Remote tile says
     /// "Pairing".
@@ -1167,6 +1171,8 @@ impl Controller {
                 remote_page: None,
                 remote_rows,
                 pairing: None,
+                home_tree: one_window::Trees::current(window),
+                code_theme: None,
                 pairing_timer: Timer::default(),
                 away: false,
                 resized: None,
@@ -1205,12 +1211,13 @@ impl Controller {
             this.start_remote();
             this.reload_apps();
             this.restart_idle();
+            this.refresh_code_theme();
+            this.tick_clock();
             // `render` schedules the hero after HERO_DELAY, so the first frame
             // does not wait for its backdrop; it fades in like any focus change.
             this.render();
             this.refresh_update();
             this.start_links();
-            this.tick_clock();
             this.show_faces();
         }
         controller
@@ -1502,6 +1509,7 @@ impl Controller {
         }
         log::info!("safe look {}", if on { "on" } else { "off" });
         self.home.set_safe_look(on);
+        self.refresh_code_theme();
         if let Some(history) = History::get() {
             history.launcher_edited();
         }
@@ -2223,6 +2231,152 @@ impl Controller {
             });
     }
 
+    /// Loads, switches, or unloads the active `runtime: code` theme according
+    /// to `<dir>/active-theme`, `<dir>/allow-code-themes`, and `safe_look`.
+    pub(super) fn refresh_code_theme(&mut self) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let desired = self
+            .options
+            .order_file
+            .as_deref()
+            .and_then(std::path::Path::parent)
+            .filter(|_| !self.home.safe_look())
+            .and_then(|dir| {
+                let state = order_file::launcher_state(dir);
+                if !state.allow_code_themes {
+                    return None;
+                }
+                state.active_theme.map(|id| (dir.to_path_buf(), id))
+            });
+        let Some((dir, theme_id)) = desired else {
+            if self.code_theme.take().is_some() {
+                one_window::show_home_tree(&window, &self.home_tree);
+            }
+            return;
+        };
+        if self
+            .code_theme
+            .as_ref()
+            .is_some_and(|theme| theme.id == theme_id)
+        {
+            return;
+        }
+        self.code_theme = None;
+        one_window::show_home_tree(&window, &self.home_tree);
+        let store = rusttv_history::packages::Store::new(&dir);
+        let Ok(index) = store.index() else {
+            return;
+        };
+        let Some(pkg) = index.installed(&theme_id) else {
+            return;
+        };
+        let zip_path = dir.join("packages").join(format!("{}.zip", pkg.sha256));
+        let Ok(bytes) = std::fs::read(&zip_path) else {
+            log::warn!(
+                "code theme {theme_id}: zip missing at {}",
+                zip_path.display()
+            );
+            return;
+        };
+        let me_key = self.me.clone();
+        let me_click = self.me.clone();
+        let me_hover = self.me.clone();
+        let me_scroll = self.me.clone();
+        match crate::theme_code::CodeTheme::load_from_zip(
+            theme_id.clone(),
+            &bytes,
+            &window,
+            self.home_tree.clone(),
+            crate::theme_code::ThemeCallbacks {
+                on_key: Box::new(move |text, pressed, repeat| {
+                    me_key
+                        .upgrade()
+                        .is_some_and(|c| c.borrow_mut().key(&text, pressed, repeat))
+                }),
+                on_click: Box::new(move |index, menu| {
+                    if let Some(c) = me_click.upgrade() {
+                        c.borrow_mut()
+                            .tile_pointer(false, index, if menu { 2 } else { 1 });
+                    }
+                }),
+                on_hover: Box::new(move |index| {
+                    if let Some(c) = me_hover.upgrade() {
+                        c.borrow_mut().tile_pointer(false, index, 0);
+                    }
+                }),
+                on_scroll: Box::new(move |delta| {
+                    if let Some(c) = me_scroll.upgrade() {
+                        c.borrow_mut().scrolled(delta);
+                    }
+                }),
+            },
+        ) {
+            Ok(theme) => {
+                log::info!("loaded runtime: code theme {theme_id}");
+                self.code_theme = Some(theme);
+            }
+            Err(error) => {
+                log::warn!("runtime: code theme {theme_id} failed to load: {error}");
+            }
+        }
+    }
+
+    fn render_code_theme(&self, window: &HomeWindow) {
+        let Some(theme) = &self.code_theme else {
+            return;
+        };
+        let on_home = self.review.is_none()
+            && self.pairing.is_none()
+            && !self.home.safe_look()
+            && matches!(self.home.state(), State::Browse | State::Moving);
+        if !on_home {
+            theme.show_home(window);
+            return;
+        }
+        let tiles: Vec<crate::theme_code::CodeTile> = self
+            .shown
+            .iter()
+            .map(|id| {
+                let data = self.tile_data(id);
+                let id_str = match id {
+                    TileId::App(c) => c.clone(),
+                    TileId::Folder(f) => format!("folder:{f}"),
+                    TileId::About => "about".to_owned(),
+                    TileId::Hidden => "hidden".to_owned(),
+                    TileId::Settings => "settings".to_owned(),
+                    TileId::Remote => "remote".to_owned(),
+                    TileId::Panel(panel) => format!("panel:{panel:?}"),
+                };
+                crate::theme_code::CodeTile {
+                    id: id_str,
+                    label: data.label.to_string(),
+                    image: data.image,
+                    kind: data.kind,
+                    running: false,
+                }
+            })
+            .collect();
+        theme.sync_tiles(&tiles);
+        let focused = window.get_focused_index();
+        let hero_data = self
+            .home
+            .focused()
+            .map(|id| self.tile_data(id))
+            .unwrap_or_default();
+        theme.sync_state(crate::theme_code::ThemeState {
+            focused_index: focused,
+            clock: window.get_clock_text().as_str(),
+            hero_title: hero_data.label.as_str(),
+            hero_image: hero_data.image,
+            mode: mode_value(self.home.state()),
+            rtl: self.options.right_to_left,
+            reduced_effects: !window.global::<Effects>().get_shadows(),
+        });
+        theme.show_theme(window);
+    }
+
     /// Pushes model state to the window. Slint only redraws what actually changed.
     fn render(&mut self) {
         let Some(window) = self.window.upgrade() else {
@@ -2312,6 +2466,7 @@ impl Controller {
         self.render_remote_page(&window);
         self.render_pairing(&window);
         window.set_pressed(self.pressed);
+        self.render_code_theme(&window);
         if self.home.state() != State::About
             && let Some(mut notices) = self.notices.take()
         {

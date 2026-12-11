@@ -725,3 +725,9 @@ msgstr "{} · berisi kode"
 
 msgid "Theme: {}"
 msgstr "Tema: {}"
+
+msgid "Allow packages with code"
+msgstr "Izinkan paket dengan kode"
+
+msgid "Allow packages with code: {}"
+msgstr "Izinkan paket dengan kode: {}"

@@ -915,3 +915,9 @@ msgstr ""
 
 msgid "Theme: {}"
 msgstr ""
+
+msgid "Allow packages with code"
+msgstr ""
+
+msgid "Allow packages with code: {}"
+msgstr ""

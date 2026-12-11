@@ -197,6 +197,9 @@ pub(crate) const SAFE_LOOK: &str = "safe-look";
 /// Active installed theme package id, when not using the default look.
 pub(crate) const ACTIVE_THEME: &str = "active-theme";
 
+/// Flag file enabling `runtime: code` theme packages (PANEL_STUDIO.md § 5.9).
+pub(crate) const ALLOW_CODE_THEMES: &str = "allow-code-themes";
+
 /// The launcher's own state as history records it: tiles in order,
 /// folders, hidden tiles, the paired phones and the update switch. `dir` holds `order.toml` and
 /// the flag file.
@@ -234,6 +237,7 @@ pub(crate) fn launcher_state(dir: &Path) -> rusttv_history::Launcher {
         ambient_off: dir.join(AMBIENT_OFF).exists(),
         safe_look: dir.join(SAFE_LOOK).exists(),
         active_theme: read_active_theme(dir),
+        allow_code_themes: dir.join(ALLOW_CODE_THEMES).exists(),
     }
 }
 
@@ -265,7 +269,8 @@ pub(crate) fn write_launcher_state(dir: &Path, state: &rusttv_history::Launcher)
     set_flag(&dir.join(REDUCED_EFFECTS), state.reduced_effects)?;
     set_flag(&dir.join(AMBIENT_OFF), state.ambient_off)?;
     set_flag(&dir.join(SAFE_LOOK), state.safe_look)?;
-    write_active_theme(&dir.join(ACTIVE_THEME), state.active_theme.as_deref())
+    write_active_theme(&dir.join(ACTIVE_THEME), state.active_theme.as_deref())?;
+    set_flag(&dir.join(ALLOW_CODE_THEMES), state.allow_code_themes)
 }
 
 fn read_active_theme(dir: &Path) -> Option<String> {

@@ -22,7 +22,7 @@ use crate::HistoryError;
 /// written in the oldest format that holds it (no folders, no phones, full
 /// effects, only Android names: format 1), so older readers keep reading it
 /// until it needs more.
-pub const STATE_FORMAT: u32 = 11;
+pub const STATE_FORMAT: u32 = 12;
 
 /// The longest folder name, in characters (the launcher's limit).
 const FOLDER_NAME_MAX: usize = 40;
@@ -104,6 +104,10 @@ pub struct Launcher {
     /// omitted when the default look is active).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_theme: Option<String>,
+    /// Whether `runtime: code` theme packages are allowed (format 12; off by
+    /// default, PANEL_STUDIO.md § 5.9).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_code_themes: bool,
 }
 
 impl Launcher {
@@ -130,6 +134,7 @@ impl Default for Launcher {
             ambient_off: false,
             safe_look: false,
             active_theme: None,
+            allow_code_themes: false,
         }
     }
 }
@@ -256,7 +261,9 @@ impl State {
             .hidden
             .iter()
             .chain(launcher.folders.values().flat_map(|folder| &folder.apps));
-        if launcher.active_theme.is_some() {
+        if launcher.allow_code_themes {
+            12
+        } else if launcher.active_theme.is_some() {
             11
         } else if !self.themes.is_empty() {
             10
@@ -568,8 +575,8 @@ mod tests {
     #[test]
     fn a_newer_format_says_so() {
         assert!(matches!(
-            State::parse("format = 12\nsomething_new = true\n"),
-            Err(HistoryError::FormatNewer(12))
+            State::parse("format = 13\nsomething_new = true\n"),
+            Err(HistoryError::FormatNewer(13))
         ));
     }
 

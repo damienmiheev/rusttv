@@ -729,3 +729,9 @@ msgstr "{} · contient du code"
 
 msgid "Theme: {}"
 msgstr "Thème : {}"
+
+msgid "Allow packages with code"
+msgstr "Autoriser les packs avec du code"
+
+msgid "Allow packages with code: {}"
+msgstr "Autoriser les packs avec du code : {}"

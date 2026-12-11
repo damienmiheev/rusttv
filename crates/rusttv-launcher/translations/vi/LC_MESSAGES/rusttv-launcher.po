@@ -725,3 +725,9 @@ msgstr "{} · có chứa mã"
 
 msgid "Theme: {}"
 msgstr "Chủ đề: {}"
+
+msgid "Allow packages with code"
+msgstr "Cho phép gói có mã"
+
+msgid "Allow packages with code: {}"
+msgstr "Cho phép gói có mã: {}"

@@ -725,3 +725,9 @@ msgstr "{} · มีโค้ด"
 
 msgid "Theme: {}"
 msgstr "ธีม: {}"
+
+msgid "Allow packages with code"
+msgstr "อนุญาตแพ็กเกจที่มีโค้ด"
+
+msgid "Allow packages with code: {}"
+msgstr "อนุญาตแพ็กเกจที่มีโค้ด: {}"

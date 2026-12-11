@@ -729,3 +729,9 @@ msgstr "{} · מכיל קוד"
 
 msgid "Theme: {}"
 msgstr "ערכת נושא: {}"
+
+msgid "Allow packages with code"
+msgstr "אפשר חבילות עם קוד"
+
+msgid "Allow packages with code: {}"
+msgstr "אפשר חבילות עם קוד: {}"

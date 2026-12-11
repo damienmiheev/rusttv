@@ -745,3 +745,9 @@ msgstr "{} · يحتوي على كود"
 
 msgid "Theme: {}"
 msgstr "السمة: {}"
+
+msgid "Allow packages with code"
+msgstr "السماح بالحزم التي تحتوي على كود"
+
+msgid "Allow packages with code: {}"
+msgstr "السماح بالحزم التي تحتوي على كود: {}"

@@ -729,3 +729,9 @@ msgstr "{} · kod içeriyor"
 
 msgid "Theme: {}"
 msgstr "Tema: {}"
+
+msgid "Allow packages with code"
+msgstr "Kod içeren paketlere izin ver"
+
+msgid "Allow packages with code: {}"
+msgstr "Kod içeren paketlere izin ver: {}"

@@ -28,6 +28,7 @@ mod template_convert;
 #[cfg(test)]
 mod template_convert_tests;
 mod theme_check;
+mod theme_code;
 mod ui;
 
 #[cfg(any(test, feature = "test-util"))]

@@ -729,3 +729,9 @@ msgstr "{} · इसमें कोड है"
 
 msgid "Theme: {}"
 msgstr "थीम: {}"
+
+msgid "Allow packages with code"
+msgstr "कोड वाले पैकेज की अनुमति दें"
+
+msgid "Allow packages with code: {}"
+msgstr "कोड वाले पैकेज की अनुमति दें: {}"

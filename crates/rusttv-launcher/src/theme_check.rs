@@ -83,8 +83,12 @@ pub(crate) fn check(root: &Path, at: Moment, launcher: Version, builtin: &[Strin
         return refuse("NOT_A_THEME", true);
     }
     if meta.runtime == Runtime::Code {
-        // Rule 11: until "Allow packages with code" exists (T5).
-        return refuse("PACKAGE_HAS_CODE", false);
+        if !root.join(crate::order_file::ALLOW_CODE_THEMES).exists() {
+            return refuse("PACKAGE_HAS_CODE", false);
+        }
+        if let Err(code) = crate::theme_code::validate_package(&contents) {
+            return refuse(code, true);
+        }
     }
     let names: Vec<String> = meta
         .name

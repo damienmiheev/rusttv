@@ -111,6 +111,11 @@ pub enum Change {
         /// The newly chosen theme's package id, or `None` for the default.
         id: Option<String>,
     },
+    /// Whether `runtime: code` theme packages are allowed (PANEL_STUDIO.md § 5.9).
+    AllowCodeThemes {
+        /// Its new value.
+        on: bool,
+    },
     /// A global setting changed; `None` = unset.
     Setting {
         /// The key.
@@ -307,6 +312,11 @@ pub fn diff(old: &State, new: &State) -> Vec<Change> {
             id: new.launcher.active_theme.clone(),
         });
     }
+    if old.launcher.allow_code_themes != new.launcher.allow_code_themes {
+        changes.push(Change::AllowCodeThemes {
+            on: new.launcher.allow_code_themes,
+        });
+    }
 
     for key in SETTING_KEYS {
         if old.setting(key) != new.setting(key) {
@@ -413,6 +423,9 @@ pub(crate) fn summary(changes: &[Change]) -> String {
             Some(id) => format!("Theme {id}"),
             None => "Theme default".to_owned(),
         },
+        Change::AllowCodeThemes { on } => {
+            format!("Allow code themes {}", if *on { "on" } else { "off" })
+        }
         Change::Setting { key, new, .. } => {
             format!("{key} = {}", new.as_deref().unwrap_or("unset"))
         }

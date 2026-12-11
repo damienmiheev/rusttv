@@ -439,7 +439,7 @@ impl SettingsPage {
     fn rows(&self) -> usize {
         match self.section() {
             Section::Animations => ANIMATION_CHOICES.len(),
-            Section::Theme => 1 + self.overview.themes.len(),
+            Section::Theme => 2 + self.overview.themes.len(),
             Section::Effects | Section::Ambient | Section::Updates => 2,
             Section::History => self.overview.entries.len(),
             Section::Waiting => self.overview.pending.len(),
@@ -545,16 +545,21 @@ impl SettingsPage {
                 }))
             }
             Section::Theme => {
-                let active = if row == 0 {
-                    None
-                } else {
-                    Some(self.overview.themes.get(row - 1)?.id.clone())
-                };
-                if self.overview.launcher.active_theme == active {
-                    return None;
-                }
+                let toggle_row = 1 + self.overview.themes.len();
                 let mut launcher = self.overview.launcher.clone();
-                launcher.active_theme = active;
+                if row == toggle_row {
+                    launcher.allow_code_themes = !launcher.allow_code_themes;
+                } else {
+                    let active = if row == 0 {
+                        None
+                    } else {
+                        Some(self.overview.themes.get(row - 1)?.id.clone())
+                    };
+                    if launcher.active_theme == active {
+                        return None;
+                    }
+                    launcher.active_theme = active;
+                }
                 Some(Action::Apply(Draft {
                     changes: Vec::new(),
                     launcher: Some(launcher),
@@ -925,7 +930,7 @@ mod tests {
             page.handle(Input::Down);
         }
         assert_eq!(page.section(), Section::Theme);
-        assert_eq!(page.rows(), 3);
+        assert_eq!(page.rows(), 4);
         page.handle(Input::Right);
         // Re-selecting Default when already on Default is a no-op.
         assert_eq!(page.handle(Input::OkReleased), None);

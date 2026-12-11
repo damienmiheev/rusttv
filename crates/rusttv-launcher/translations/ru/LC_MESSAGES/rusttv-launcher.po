@@ -733,3 +733,9 @@ msgstr "{} · содержит код"
 
 msgid "Theme: {}"
 msgstr "Тема: {}"
+
+msgid "Allow packages with code"
+msgstr "Разрешить пакеты с кодом"
+
+msgid "Allow packages with code: {}"
+msgstr "Разрешить пакеты с кодом: {}"

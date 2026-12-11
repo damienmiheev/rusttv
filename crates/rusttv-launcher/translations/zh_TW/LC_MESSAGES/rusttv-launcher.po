@@ -725,3 +725,9 @@ msgstr "{} · 包含程式碼"
 
 msgid "Theme: {}"
 msgstr "主題：{}"
+
+msgid "Allow packages with code"
+msgstr "允許包含程式碼的套件"
+
+msgid "Allow packages with code: {}"
+msgstr "允許包含程式碼的套件：{}"

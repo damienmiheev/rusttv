@@ -729,3 +729,9 @@ msgstr "{} · bevat code"
 
 msgid "Theme: {}"
 msgstr "Thema: {}"
+
+msgid "Allow packages with code"
+msgstr "Pakketten met code toestaan"
+
+msgid "Allow packages with code: {}"
+msgstr "Pakketten met code toestaan: {}"

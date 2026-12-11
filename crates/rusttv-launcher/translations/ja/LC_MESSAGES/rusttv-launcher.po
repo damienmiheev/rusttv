@@ -725,3 +725,9 @@ msgstr "{} · コードを含む"
 
 msgid "Theme: {}"
 msgstr "テーマ: {}"
+
+msgid "Allow packages with code"
+msgstr "コードを含むパッケージを許可"
+
+msgid "Allow packages with code: {}"
+msgstr "コードを含むパッケージを許可: {}"

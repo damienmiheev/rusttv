@@ -673,6 +673,7 @@ impl Controller {
             link.drop_removed_phones();
         }
         self.phones_changed();
+        self.refresh_code_theme();
         self.shown.clear();
         self.render();
     }
@@ -915,6 +916,13 @@ impl Controller {
                                 ..SettingsRow::default()
                             });
                         }
+                        rows.push(SettingsRow {
+                            title: strings.invoke_theme_allow_code(),
+                            detail: strings.invoke_on_off(overview.launcher.allow_code_themes),
+                            current: overview.launcher.allow_code_themes,
+                            dim: false,
+                            ..SettingsRow::default()
+                        });
                         rows
                     }
                     Section::Effects => [false, true]
@@ -1292,6 +1300,7 @@ fn change_line(
             id.as_deref()
                 .map_or_else(|| strings.invoke_theme_default(), Into::into),
         ),
+        Change::AllowCodeThemes { on } => (25, "".into(), "".into(), strings.invoke_on_off(*on)),
         Change::Setting { key, old, new } => {
             let index = SETTING_KEYS
                 .iter()
