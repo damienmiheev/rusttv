@@ -1459,6 +1459,38 @@ impl Controller {
         };
         // The keys took over from the mouse.
         self.hide_pointer();
+        if self.review.is_none()
+            && self.pairing.is_none()
+            && !self.home.safe_look()
+            && matches!(self.home.state(), State::Browse)
+            && self
+                .code_theme
+                .as_ref()
+                .is_some_and(crate::theme_code::CodeTheme::is_single_row)
+        {
+            match input {
+                Input::Left => {
+                    let cur = self.home.focus();
+                    if cur > 0
+                        && let Some(id) = self.home.tiles().get(cur - 1).cloned()
+                    {
+                        self.home.focus_on(&id);
+                        self.render();
+                    }
+                    return true;
+                }
+                Input::Right => {
+                    let cur = self.home.focus();
+                    if let Some(id) = self.home.tiles().get(cur + 1).cloned() {
+                        self.home.focus_on(&id);
+                        self.render();
+                    }
+                    return true;
+                }
+                Input::Up | Input::Down => return true,
+                _ => {}
+            }
+        }
         if !(repeat && input == Input::OkPressed) {
             self.input(input);
         }

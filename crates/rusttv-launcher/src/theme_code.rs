@@ -56,6 +56,7 @@ export global RustTV {
     in-out property <bool> rtl: false;
     in-out property <bool> reduced-effects: false;
     in-out property <string> toast: "";
+    in-out property <bool> single-row: false;
 
     callback key(string, bool, bool) -> bool;
     callback tile-clicked(int, bool);
@@ -474,6 +475,13 @@ impl CodeTheme {
 
     pub(crate) fn show_home(&self, window: &HomeWindow) {
         self.trees.show_home(window);
+    }
+
+    pub(crate) fn is_single_row(&self) -> bool {
+        matches!(
+            self.instance.get_global_property("RustTV", "single-row"),
+            Ok(InterpValue::Bool(true))
+        )
     }
 
     fn tile_value(t: &CodeTile) -> InterpValue {
