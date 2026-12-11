@@ -41,6 +41,7 @@ export struct ThemeTile {
     id: string,
     label: string,
     image: image,
+    mono-image: image,
     kind: int,
     running: bool,
 }
@@ -93,12 +94,12 @@ export component ThemeHostWindow inherits Window {
 
     // Launcher-owned "custom Home" mark (PANEL_STUDIO.md § 5.9).
     Rectangle {
-        x: 16px;
-        y: 12px;
-        width: mark.preferred-width + 16px;
-        height: 24px;
+        x: 14px;
+        y: parent.height - 32px;
+        width: mark.preferred-width + 14px;
+        height: 22px;
         border-radius: 6px;
-        background: #00000066;
+        background: #00000044;
         mark := Text {
             x: 8px;
             y: 0;
@@ -476,10 +477,12 @@ impl CodeTheme {
     }
 
     fn tile_value(t: &CodeTile) -> InterpValue {
+        let mono = extract_glyph_image(&t.image, 0.22, (0xF4, 0xF4, 0xF1));
         let mut st = InterpStruct::default();
         st.set_field("id".into(), InterpValue::String(t.id.as_str().into()));
         st.set_field("label".into(), InterpValue::String(t.label.as_str().into()));
         st.set_field("image".into(), InterpValue::Image(t.image.clone()));
+        st.set_field("mono-image".into(), InterpValue::Image(mono));
         st.set_field("kind".into(), InterpValue::Number(f64::from(t.kind)));
         st.set_field("running".into(), InterpValue::Bool(t.running));
         InterpValue::Struct(st)
@@ -549,6 +552,148 @@ impl CodeTheme {
             InterpValue::Bool(reduced_effects),
         );
     }
+}
+
+/// Extracts a crisp warm-white monochrome glyph with a soft frosted backing
+/// silhouette from an app icon/banner (exact `skinning-engine` algorithm).
+fn extract_glyph_image(src: &Image, badge_backing_alpha: f32, fg: (u8, u8, u8)) -> Image {
+    use slint::{Rgba8Pixel, SharedPixelBuffer};
+    use std::collections::HashMap;
+
+    let Some(rgba) = src.to_rgba8() else {
+        return src.clone();
+    };
+    let (w, h) = (rgba.width() as usize, rgba.height() as usize);
+    if w == 0 || h == 0 {
+        return src.clone();
+    }
+    let pixels = rgba.as_slice();
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
+    let mut visible_count = 0usize;
+    for y in 0..h {
+        for x in 0..w {
+            if pixels[y * w + x].a >= 32 {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+                visible_count += 1;
+            }
+        }
+    }
+    if visible_count == 0 {
+        return src.clone();
+    }
+    let bw = (max_x - min_x + 1).max(1);
+    let bh = (max_y - min_y + 1).max(1);
+    let ring_x = (bw / 8).max(2);
+    let ring_y = (bh / 8).max(2);
+    type ColorBucket = (u64, u64, u64, u64);
+    let mut buckets: HashMap<(u8, u8, u8), ColorBucket> = HashMap::new();
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let on_ring = x < min_x + ring_x
+                || x + ring_x > max_x
+                || y < min_y + ring_y
+                || y + ring_y > max_y;
+            if !on_ring {
+                continue;
+            }
+            let p = pixels[y * w + x];
+            if p.a < 180 {
+                continue;
+            }
+            let key = (p.r >> 4, p.g >> 4, p.b >> 4);
+            let entry = buckets.entry(key).or_insert((0, 0, 0, 0));
+            entry.0 += 1;
+            entry.1 += u64::from(p.r);
+            entry.2 += u64::from(p.g);
+            entry.3 += u64::from(p.b);
+        }
+    }
+    let bg = buckets
+        .into_values()
+        .max_by_key(|v| v.0)
+        .filter(|v| v.0 > 0)
+        .map(|(n, r, g, b)| ((r / n) as i32, (g / n) as i32, (b / n) as i32));
+
+    let mut is_badge = false;
+    let mut bg_is_light_card = false;
+    if let Some((br, bg_g, bb)) = bg {
+        let mut near_bg = 0usize;
+        let mut far_fg = 0usize;
+        for p in pixels {
+            if p.a < 128 {
+                continue;
+            }
+            let dr = i32::from(p.r) - br;
+            let dg = i32::from(p.g) - bg_g;
+            let db = i32::from(p.b) - bb;
+            let dist = ((dr * dr + dg * dg + db * db) as f32).sqrt();
+            if dist < 48.0 {
+                near_bg += 1;
+            } else if dist > 72.0 {
+                far_fg += 1;
+            }
+        }
+        is_badge = near_bg * 4 >= visible_count && far_fg * 25 >= visible_count;
+        let bg_luma = (br * 77 + bg_g * 150 + bb * 29) >> 8;
+        let corners_opaque = [
+            pixels[min_y * w + min_x].a,
+            pixels[min_y * w + max_x].a,
+            pixels[max_y * w + min_x].a,
+            pixels[max_y * w + max_x].a,
+        ]
+        .iter()
+        .filter(|&&a| a >= 200)
+        .count()
+            >= 3;
+        bg_is_light_card = bg_luma > 210 && corners_opaque;
+    }
+
+    let mut out = SharedPixelBuffer::<Rgba8Pixel>::new(w as u32, h as u32);
+    let dst = out.make_mut_slice();
+    if let (true, Some((br, bg_g, bb))) = (is_badge, bg) {
+        let backing_alpha = if bg_is_light_card {
+            0.0_f32
+        } else {
+            badge_backing_alpha.clamp(0.0, 1.0)
+        };
+        for (s, d) in pixels.iter().zip(dst.iter_mut()) {
+            if s.a == 0 {
+                *d = Rgba8Pixel {
+                    r: fg.0,
+                    g: fg.1,
+                    b: fg.2,
+                    a: 0,
+                };
+                continue;
+            }
+            let dr = i32::from(s.r) - br;
+            let dg = i32::from(s.g) - bg_g;
+            let db = i32::from(s.b) - bb;
+            let dist = ((dr * dr + dg * dg + db * db) as f32).sqrt();
+            let fg_t = ((dist - 34.0) / 58.0).clamp(0.0, 1.0);
+            let weight = backing_alpha + (1.0 - backing_alpha) * fg_t;
+            let a = (f32::from(s.a) * weight).round().clamp(0.0, 255.0) as u8;
+            *d = Rgba8Pixel {
+                r: fg.0,
+                g: fg.1,
+                b: fg.2,
+                a,
+            };
+        }
+    } else {
+        for (s, d) in pixels.iter().zip(dst.iter_mut()) {
+            *d = Rgba8Pixel {
+                r: fg.0,
+                g: fg.1,
+                b: fg.2,
+                a: s.a,
+            };
+        }
+    }
+    Image::from_rgba8(out)
 }
 
 fn extract_assets(cache_root: &std::path::Path, id: &str, contents: &Contents) -> Option<PathBuf> {
@@ -736,6 +881,7 @@ export component ThemeHome inherits Rectangle {
         st.set_field("id".into(), InterpValue::String("a".into()));
         st.set_field("label".into(), InterpValue::String("App A".into()));
         st.set_field("image".into(), InterpValue::Image(Image::default()));
+        st.set_field("mono-image".into(), InterpValue::Image(Image::default()));
         st.set_field("kind".into(), InterpValue::Number(0.0));
         st.set_field("running".into(), InterpValue::Bool(false));
         inst.set_global_property(
