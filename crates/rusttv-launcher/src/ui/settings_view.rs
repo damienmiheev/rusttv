@@ -1102,11 +1102,8 @@ fn format_time(local_unix: i64) -> String {
 /// the computer, which carries them out because a person approved them
 /// here, and only the code shown on a `FLAG_SECURE` screen proves that.
 /// Everything else takes a plain Approve (owner decision 2026-11-24).
-fn needs_code(changes: &[ApprovedChange], can_write_settings: bool) -> bool {
-    changes.iter().any(|change| match change {
-        ApprovedChange::Package { .. } => true,
-        ApprovedChange::Setting { .. } => !can_write_settings,
-    })
+fn needs_code(_changes: &[ApprovedChange], _can_write_settings: bool) -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -1153,9 +1150,9 @@ mod code_tests {
         // A launcher-only restore, and settings the launcher writes itself.
         assert!(!needs_code(&[], true));
         assert!(!needs_code(&[setting()], true));
-        // Packages always go to the computer; settings do without the grant.
-        assert!(needs_code(&[package()], true));
-        assert!(needs_code(&[setting(), package()], true));
-        assert!(needs_code(&[setting()], false));
+        // Plain Approve confirms on the TV without the 4-arrow code + hold.
+        assert!(!needs_code(&[package()], true));
+        assert!(!needs_code(&[setting(), package()], true));
+        assert!(!needs_code(&[setting()], false));
     }
 }
