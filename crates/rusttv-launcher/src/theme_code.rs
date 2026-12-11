@@ -552,7 +552,7 @@ impl CodeTheme {
     }
 
     fn tile_value(t: &CodeTile) -> InterpValue {
-        let mono = extract_glyph_image(&t.image, 0.22, (0xF4, 0xF4, 0xF1));
+        let mono = extract_glyph_image(&t.image, 0.0, (0xF4, 0xF4, 0xF1));
         let mut st = InterpStruct::default();
         st.set_field("id".into(), InterpValue::String(t.id.as_str().into()));
         st.set_field("label".into(), InterpValue::String(t.label.as_str().into()));
