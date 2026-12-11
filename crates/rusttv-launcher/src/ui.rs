@@ -5868,40 +5868,22 @@ mod tests {
     }
 
     #[test]
-    fn past_approve_the_pointer_and_the_wheel_leave_the_code_to_the_remote() {
+    fn package_review_uses_plain_approve_and_wheel_scrolls() {
         let (dir, _history) = history_dir();
         let screen = screen(Some(dir.join("order.toml")));
         crate::history::History::get().unwrap().launcher_edited();
         click_settings(&screen.window);
         settle(&screen);
-        // Only package changes ask for the code; open one directly as a restore would.
+        // Package reviews use plain Approve (review phase stays 0, no 4-arrow code).
         screen._controller.borrow_mut().review_package_change();
         assert_eq!(screen.window.get_mode(), 7, "the review screen opens");
-        let approve = i32::try_from(screen.window.get_review_lines().row_count()).unwrap();
-        // The wheel reads the list; a click on Approve asks for the code.
+        assert_eq!(screen.window.get_review_phase(), 0);
         let row = screen.window.get_review_row();
         screen.window.invoke_scrolled(SCROLL_STEP);
         assert_eq!(screen.window.get_review_row(), row + 1);
-        screen.window.invoke_list_pointer(4, approve, 1);
-        assert_eq!(screen.window.get_review_phase(), 1);
-        // Now neither the wheel (Down, a wrong first arrow), a click nor a
-        // tile under the screen counts.
-        screen.window.invoke_scrolled(SCROLL_STEP);
-        screen.window.invoke_list_pointer(4, approve, 1);
-        screen.window.invoke_tile_pointer(false, 0, 1);
-        assert_eq!(screen.window.get_review_phase(), 1);
-        // FakePlatform's code: left, up, right, down.
-        for key in [LEFT, UP, RIGHT, DOWN] {
-            screen.tap(key);
-        }
-        assert_eq!(
-            (screen.window.get_review_phase(), screen.window.get_mode()),
-            (2, 7),
-            "the code counts from its first arrow: {}",
-            screen.window.get_settings_status()
-        );
         assert!(screen.launched().is_empty());
         screen.tap(BACK);
+        assert_eq!(screen.window.get_mode(), mode_value(State::Settings));
     }
 
     #[test]
@@ -6107,24 +6089,21 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_arrow_changes_nothing_and_says_so() {
+    fn backing_out_of_package_review_changes_nothing() {
         let (dir, _history) = history_dir();
         let screen = screen(Some(dir.join("order.toml")));
         click_settings(&screen.window);
         settle(&screen);
-        // Only package changes ask for the code; open one directly as a restore would.
         screen._controller.borrow_mut().review_package_change();
+        assert_eq!(screen.window.get_mode(), 7, "the review screen opens");
+        assert_eq!(screen.window.get_review_phase(), 0);
         let lines = screen.window.get_review_lines().row_count();
         for _ in 0..lines {
             screen.tap(DOWN);
         }
-        screen.tap(OK);
-        screen.tap(UP); // the code starts with left
+        screen.tap(BACK);
         assert_eq!(screen.window.get_mode(), mode_value(State::Settings));
-        assert_eq!(
-            screen.window.get_settings_status(),
-            "Nothing changed: wrong code."
-        );
+        assert_eq!(screen.window.get_review_phase(), 0);
     }
 
     // --- top-right menu, quick panels, volume ---
